@@ -1,5 +1,5 @@
 // デモ用の操作（上の帯）。すべてのプロトタイプで同じ1行目を、このファイル1つから差し込む。
-// 1行目：「デモ用の操作」・見る画面（市町村・避難所・避難者アプリ）・言語の切り替え・たたむボタン
+// 1行目：「デモ用の操作」・見る画面（市町村・避難所・受益者アプリ）・言語の切り替え・たたむボタン
 // 2行目：その画面の場面（各ページの #demo-bar の中に .demo-scenes として書く）＋ 台帳の記録の切り替え（ここで足す）
 // 使い方：<aside class="demo" id="demo-bar" data-app="shelter" data-root="../../"> … </aside>
 //   data-app：いまの画面（municipality / shelter / beneficiary）
@@ -9,13 +9,13 @@
   var bar = document.getElementById('demo-bar');
   if (!bar) return;
   var root = bar.dataset.root || '', here = bar.dataset.app || '';
-  // 見る画面。仕組みの上流から順に並べる（市町村 → 避難所 → 避難者アプリ。県は扱わない）
+  // 見る画面。仕組みの上流から順に並べる（市町村 → 避難所 → 受益者アプリ。県は扱わない）
   // 「お金の流れ」（explainer/money-flow）は hackathon/ の外に残したので、ここからはリンクしない
   var tools = bar.dataset.tools !== 'none';
   var apps = [
-    ['municipality', '市町村', 'dashboard/municipality-v2/'],
-    ['shelter', '避難所', 'dashboard/shelter-v2/'],
-    ['beneficiary', '避難者アプリ', 'beneficiary-app/']
+    ['municipality', '市町村', 'dashboard/municipality/'],
+    ['shelter', '避難所', 'dashboard/shelter/'],
+    ['beneficiary', '受益者アプリ', 'beneficiary-app/']
   ];
   var links = apps.map(function (a) {
     return '<a href="' + root + a[2] + '"' + (a[0] === here ? ' aria-current="page"' : '') + '>' + a[1] + '</a>';

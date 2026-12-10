@@ -18,15 +18,12 @@
     grantCreate: '8FE8E11EB863090284DEA829546CA00667F6456C6A6AC1167CBD252A5F4D5FEA',     // D-2 受付端末が給付用の名前でMPTのエスクローを作る
     grantFinish: 'B27E4F7B5684577728B0124BA9151CC8787DA4FC395140744219C373AB2CB1D4',     // E-5 宛先以外（避難所）が完了できる（04 の 19:00 の完了と同じ形）
     grantCancel: '2188ED011B59370A2711A1F0C66DD4F7B64F09DF3C6F2800B97518D356E89E42',     // E-7 期限切れを第三者が戻せる
-    donorCreate: '47E3D62183E337F6F6E1FF72838463F1A5F0B75AD3DC2671C20B6FCAC0BD45CA',     // R-7 RLUSD をエスクローに入れる
-    donorFinish: '0C445C71DDBF015523091562B3B0CF05414924A1E0C45B8166D788AFC0694AD9',     // R-7 RLUSD のエスクローを完了
-    donorCancel: 'E9E11A433A8BF4C3CFC91A9495C02F65977D8AA5FAD0EB24D2246AB1C6E2B6D6',     // R-7 RLUSD のエスクローを取り消す
-    rlusdPay: 'F5C595EA8AF53DF79222A343D76DF9E49DFE5B32540ABE04B456118A332E3C13',        // R-1 RLUSD の Payment（換金の支払い・寄付者への返金）
+    rlusdPay: 'F5C595EA8AF53DF79222A343D76DF9E49DFE5B32540ABE04B456118A332E3C13',        // R-1 RLUSD の Payment（寄付の Batch の RLUSD・換金の支払い）
     collect: '25FD5466C6966AF52115AC5042372971D65E3A2F9530505D710650C232623039',         // D-3 避難所が市民の名前でMPTを自分宛てに送る
     mptPay: 'FF3A1A6C77033FDC4AEEC9FED27B7D9AA51AA1AFD7D8343646600C670F01DF18',          // M-6 給付用 → 市民（MPT の Payment）。交換の Batch の中の Payment に当てる
     // 換金の RLUSD の支払いは rlusdPay に当てる。交換・換金の Batch の検証（B-7・B-8）は旧設計の中身なので使わない
     delegatePay: '8DFC42B18420908F34543AEF29466F7BA0D6D30D9910C509B45A96E47FF28746',     // D-3 市民 → 避難所に Payment を委任
-    delegateAccept: '488A056104673D6BD42F1F3601C7ABEE67A1077E8C923C646F5DAE19A749587E',  // D-7 市民 → アプリに CredentialAccept を委任
+    delegateAccept: '488A056104673D6BD42F1F3601C7ABEE67A1077E8C923C646F5DAE19A749587E',  // D-7 市民 → 受付端末に CredentialAccept を委任（04）
     credCreate: '4E715908D1AE5DF9F902EA3DAB37F0A7C068FD0A415E4180F8FD55494790937A',      // D-1 受付端末が発行用の名前で CredentialCreate
     credAccept: '1728B33B3BED950123D1B50DF0DC5FA81E4F8925ADAB809A89BD2B4EEED7CE59',      // C-1 市民が受諾
     credAcceptDelegated: '5251063FDF88C487CC7D82B479E0B85CD327F49C09318986CB4377D1AB31B1A2', // D-7 アプリが市民の名前で受諾
@@ -38,9 +35,9 @@
     var all = [x.from, x.to, x.what, x.by].join(' '), donor = has(all, '子ども基金') || has(all, '寄付');
     switch (x.t) {
       case 'MPTokenAuthorize': return x.from === '市の発行用' ? REAL.issuerAuth : REAL.holderAuth;
-      case 'EscrowCreate': return donor ? REAL.donorCreate : REAL.grantCreate;
-      case 'EscrowFinish': return donor ? REAL.donorFinish : REAL.grantFinish;
-      case 'EscrowCancel': return donor ? REAL.donorCancel : REAL.grantCancel;
+      case 'EscrowCreate': return REAL.grantCreate;   // エスクローは市分の給付だけ（寄付はエスクローに入れない。03）
+      case 'EscrowFinish': return REAL.grantFinish;
+      case 'EscrowCancel': return REAL.grantCancel;
       case 'Clawback': return REAL.clawback;
       case 'DelegateSet': return has(x.what, 'Payment') ? REAL.delegatePay : REAL.delegateAccept;
       case 'CredentialCreate': return REAL.credCreate;
@@ -49,7 +46,7 @@
       case 'Payment':
         if (x.to === '市の発行用') return REAL.mptReturn;
         if (x.from === '市の発行用') return REAL.issue;
-        if (has(x.from, '自主財源') || has(x.from, '基金の受け取り用') || donor) return REAL.rlusdPay;   // RLUSD：換金の支払い・寄付者への返金
+        if (has(x.from, '自主財源') || has(x.from, '基金の受け取り用') || donor) return REAL.rlusdPay;   // RLUSD：寄付の Batch・換金の支払い
         if (has(all, 'XRP') || has(all, '交換') || has(x.to, '事業者')) return REAL.mptPay;            // 交換の Batch の中の Payment
         return REAL.collect;
     }
