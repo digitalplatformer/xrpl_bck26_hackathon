@@ -6,6 +6,15 @@ API（`codes/api`）の①〜⑧が前提にする台帳の状態を、XRPL Test
 
 品目の一覧と倍率の表は config（`codes/packages/config/src/constants.ts`）に持ち、`world.json` に書くだけで、台帳（Price Oracle など）には置かない。
 
+## 配った RLUSD を戻す
+
+```sh
+pnpm --filter @bck2026/setup reclaim -- --dry-run   # 戻せる額を出すだけ
+pnpm --filter @bck2026/setup reclaim                # keys.json の各アカウントの RLUSD を全額ローカルフォーセットに送る
+```
+
+`--state <dir>` で keys.json のあるディレクトリを変えられる（既定は `codes/.state`。前の setup の記録を戻すとき用）。ローカルフォーセットの鍵は setup と同じ `FAUCET_KEY_PATH`。XRP は戻さない。setup をやり直す（`codes/.state/` を消す）前に流す。
+
 ## 動かし方
 
 ```sh

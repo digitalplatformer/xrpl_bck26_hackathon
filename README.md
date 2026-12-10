@@ -26,7 +26,7 @@ pnpm api:dev                                             # API
 pnpm frontend:dev                                        # 画面
 ```
 
-setup が `codes/.state/` に `world.json` と鍵を書き出す。やり直すときは `codes/.state/` を消す。
+setup が `codes/.state/` に `world.json` と鍵を書き出す。setup 1回で RLUSD を 100 使う。やり直すときは、`pnpm --filter @bck2026/setup reclaim` で配った RLUSD をローカルフォーセットに戻してから `codes/.state/` を消す。
 
 ### 画面
 
