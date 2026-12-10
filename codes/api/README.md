@@ -1,0 +1,91 @@
+# api
+
+XRPL を扱う API。画面（`codes/ui`）より先に作る。
+
+- Node.js 24 以上（組み込みの `node:sqlite` を使う）、TypeScript、[Hono](https://hono.dev/)
+- データベースは今は SQLite。後で PostgreSQL に移すので、SQL は方言のない一般的なものだけを書き、`src/db.ts` の `Database` インターフェースを通して使う
+- SQLite のデータ（`data/`）は git に入れない
+
+## 動かし方
+
+```sh
+cd codes
+pnpm install
+pnpm --filter @bck2026/api dev    # http://localhost:8787
+curl localhost:8787/health        # {"status":"ok","database":"ok"}
+```
+
+| 環境変数 | 既定値 | 意味 |
+|---|---|---|
+| `PORT` | `8787` | 待ち受けるポート |
+| `DATABASE_PATH` | `data/api.sqlite3` | SQLite のファイル（`codes/api` からの相対パス） |
+
+## 台帳の設定（world.json）
+
+起動時に `@bck2026/config` の `readWorld()` で `codes/.state/world.json` を読む。このファイルは setup（`pnpm --filter @bck2026/setup start`）が書き出すので、setup の後でないとない。
+
+- 読めたとき：`台帳の設定を読みました（発行用 <発行用のアドレス>）` を出す
+- ないとき：`world.json がありません（setup の前は台帳を使う API は動きません）` を出す
+- 壊れているなど、ほかの理由で読めないとき：`world.json を読めませんでした（<理由>）` を出す
+
+どの場合も起動は続ける。`/health` は world.json がなくても使える。world.json がないときは、台帳を使うエンドポイントは 503 を返す。world.json があるときは keys.json（setup が書く鍵）も読む。
+
+| 環境変数 | 既定値 | 意味 |
+|---|---|---|
+| `DAY_SECONDS` | `120` | デモの「1日」の長さ（秒）。給付エスクローの日ごとの区切り |
+| `GRACE_SECONDS` | `30` | 給付エスクローの猶予（その日の終わりから失効までの秒） |
+| `XRPL_WSS` | Testnet | 接続先（`@bck2026/xrpl-kit`） |
+
+## エンドポイント
+
+番号は `spec/overview-flow.html` の①〜⑧。①寄付は setup が行う。応答の `transactions`・`transaction` には取引のハッシュとエクスプローラーの URL が入る。
+
+| メソッド | パス | 主体 | 中身 |
+|---|---|---|---|
+| GET | `/health` | — | データベースに `SELECT 1` を送り、成功なら 200 `{"status":"ok","database":"ok"}`、失敗なら 503 |
+| GET | `/scores` | 市町村 | 被害スコアの履歴と `version`（履歴全体の sha256）。台帳には書かない（07）。初回は避難所の地区を被害区分に合う値（小 22・中 47・大 86）で始める |
+| POST | `/scores` | 市町村 | `{district, score, from?}` を履歴に足す（過去の行は変えない） |
+| GET | `/rates` | 市町村 | 避難所ごとのいまのスコア・区分・倍率 |
+| POST | `/id-bridge/verifications` | IDブリッジ | `{ppid, citizenId}`。PPID ごとに1つのアドレスにだけ `FLOOD26:ID:VERIFIED` を出す。別の組み合わせは 409 |
+| POST | `/shelters/:sid/receptions` | ② 避難所 | `{citizenId, days?}`（days は1〜5、既定5）。本人確認があり有効な所在がないことを台帳で確かめ（なければ 400・409）、委任と受付①（保有の準備）、受付②（所在 Credential と給付エスクロー）を受付端末が送る。`elapsedMs` は受付にかかった時間 |
+| POST | `/shelters/:sid/requests` | ④ 受益者・代表者 | `{citizenId, items: {water, food, diaper}, staffId?}`。今日伝えられる量（手元の市分＋今日の給付、おむつは割引込み）を超えると 400。台帳には書かない |
+| GET | `/shelters/:sid/requests` | 避難所 | 申告の一覧 |
+| POST | `/shelters/:sid/orders` | ⑥ 避難所 | 19:00 の発注。割引（おむつの50％、枠の分まで）を当て、払える人だけを含め、その人の今日の給付エスクローを EscrowFinish で完了させる。品目ごとに事業者で等分する |
+| GET | `/shelters/:sid/deliveries` | 避難所 | 配達の一覧 |
+| POST | `/shelters/:sid/deliveries/:did/receive` | ⑤⑦ 避難所 | `{received?: {品目: 届いた数}}`（省くと全部届いた）。届いた分の割引後の額を市民→避難所の Payment（委任）で集め、交換の Batch（市分・基金分の支払いと、事業者の 1 drop の納品の記録。両者が署名）を送る |
+| POST | `/municipality/allocations` | ③ 市町村 | 基金分の配分。在所者1人あたり 2（amountScale を掛ける）まで、減った分を基金の受け取り用から避難所へ。Memo に配分の ID と元の寄付 |
+| POST | `/municipality/clawbacks` | 市町村 | 換金の締め切りの後、避難所に残った基金分・市分を Clawback し、未配分の基金分を発行用に返す。`?force=1` で締め切りの前でも送る（デモ用） |
+| GET | `/suppliers/:wid/deliveries` | 事業者 | その事業者の配達と換金の状態 |
+| POST | `/suppliers/:wid/redemptions` | ⑧ 事業者 | まだ換金していない交換について、品目の一覧と基金分の使途を照合し、交換の時点の倍率で RLUSD を払う換金の Batch（返却2件と支払い2件。Memo にスコア・倍率・履歴の version）を送る |
+| POST | `/keeper/cancellations` | キーパー | 期限を過ぎた給付エスクローを EscrowCancel で給付用に戻す |
+| GET | `/citizens/:cid` | 市民 | 所在の期限、市分の残高、給付エスクロー、申告 |
+
+### デモの流れの例
+
+```sh
+curl -XPOST localhost:8787/id-bridge/verifications -H 'content-type: application/json' -d '{"ppid":"P-001","citizenId":"C01"}'
+curl -XPOST localhost:8787/shelters/S03/receptions   -H 'content-type: application/json' -d '{"citizenId":"C01","days":3}'
+curl -XPOST localhost:8787/municipality/allocations
+curl -XPOST localhost:8787/shelters/S03/requests     -H 'content-type: application/json' -d '{"citizenId":"C01","items":{"diaper":1,"water":2}}'
+curl -XPOST localhost:8787/shelters/S03/orders                 # 1日目の FinishAfter の後に
+curl localhost:8787/shelters/S03/deliveries
+curl -XPOST localhost:8787/shelters/S03/deliveries/<配達ID>/receive
+curl -XPOST localhost:8787/suppliers/W01/redemptions
+curl -XPOST localhost:8787/keeper/cancellations                # 申告しなかった日の給付が期限を過ぎた後に
+```
+
+### 仕様との違い・決めたこと
+
+- 市民の XRP はリザーブの分（2 XRP）しかないので、受付の前に避難所が 0.02 XRP を送り、委任（DelegateSet）は Batch の外で市民が送る（03 の「入れられなければ①の前に単独で送る」の形）。
+- 身分証のない人（`FLOOD26:ID:STAFF`）と在所の延長は作っていない。
+- 値段は事業者の仮の値（水 0.1・食料 0.2・おむつ 0.4 USD × amountScale）。`--amount-scale 0.01` では端数が 0.01 未満になるので、デモは amountScale 1 で流す。
+- 換金の対象の交換、在所者数、給付エスクローの OfferSequence は API のデータベースの記録から読む（交換の時刻は台帳の閉じた時刻）。
+
+## テスト
+
+```sh
+pnpm --filter @bck2026/api test        # 規則（rules.test.ts）と、偽の台帳で②〜⑧を通す（flow.test.ts）
+pnpm --filter @bck2026/api typecheck
+```
+
+Testnet には送らない。Testnet で通すのは setup の後。

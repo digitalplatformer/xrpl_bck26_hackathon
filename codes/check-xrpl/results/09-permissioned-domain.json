@@ -1,0 +1,59 @@
+{
+  "script": "09-permissioned-domain",
+  "network": "wss://s.altnet.rippletest.net:51233",
+  "ranAt": "2026-12-02T06:49:16.889Z",
+  "accounts": {
+    "MI": "rs84XubhkwXGBhVQUkYMySUSPbQ3nYXQGT",
+    "MB": "rEAn8RzxTF1TrzivZuDXEzfR6q5RL2B9wi",
+    "C1": "rKKnqGgH3EJKYuDFwadNkpwqMD3gxybW5J",
+    "C2": "rEwnCWuCGXsk1qZXSxyQmf5ga54DpaGGuQ"
+  },
+  "rows": [
+    {
+      "id": "T0-2",
+      "title": "リザーブ",
+      "expect": "記録",
+      "result": "reserve_base 1 XRP ／ reserve_inc 0.2 XRP ／ rippled 3.5.0-rc6",
+      "verdict": "ℹ️"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment PermissionedDomains が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment MPTokensV1 が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment Credentials が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "PD-1",
+      "title": "所在 Credential を受け入れるドメインを作れる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "2CEE81CFCEBEB2DE4C1C429943235E2BB2456023EF72C6F95C3B933273FAD11A",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/2CEE81CFCEBEB2DE4C1C429943235E2BB2456023EF72C6F95C3B933273FAD11A"
+    },
+    {
+      "id": "PD-2",
+      "title": "MPT の発行にドメインを結び付けられる",
+      "expect": "tesSUCCESS",
+      "result": "temDISABLED",
+      "hash": "F46A610529606B2E6BB19BD894274D0CB4960FCC29754D2F1ED180108179D090",
+      "verdict": "❌",
+      "url": "https://testnet.xrpl.org/transactions/F46A610529606B2E6BB19BD894274D0CB4960FCC29754D2F1ED180108179D090"
+    }
+  ]
+}

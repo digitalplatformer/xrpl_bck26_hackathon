@@ -1,0 +1,192 @@
+{
+  "script": "01-mpt",
+  "network": "wss://s.altnet.rippletest.net:51233",
+  "ranAt": "2026-12-02T06:24:43.241Z",
+  "accounts": {
+    "MI": "rp4ZzhnEadDpKg8Yw13EXmzNqYuVLnPByT",
+    "MB": "r4itiAmu2Pt4TFnhjiBiw7UFzom28qNqmY",
+    "SU": "rwGqhqhEKL989tNZ1LaB2uisBzQwxA1Bis",
+    "C1": "raUV5A8HsFFdEX7ZFpPtjXL7bykQ7vNQ92",
+    "C2": "rKcjjfzYnvDQpJQfepgFLhim8M1CfygcHz",
+    "SH2": "r4uZeipsT4fLVHxG4HAQj4ws39SGoC5N99"
+  },
+  "rows": [
+    {
+      "id": "T0-2",
+      "title": "リザーブ",
+      "expect": "記録",
+      "result": "reserve_base 1 XRP ／ reserve_inc 0.2 XRP ／ rippled 3.5.0-rc6",
+      "verdict": "ℹ️"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment MPTokensV1 が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "M-1",
+      "title": "給付MPTを発行できる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "EACDF536B553C7FEB098A602DE1B324F91438B76CFD4CD3A6A280FB013C91652",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/EACDF536B553C7FEB098A602DE1B324F91438B76CFD4CD3A6A280FB013C91652"
+    },
+    {
+      "id": "M-1",
+      "title": "フラグ・AssetScale・上限が設定どおり",
+      "expect": "—",
+      "result": "Flags 0x6c ／ AssetScale 2 ／ MaximumAmount 1000",
+      "verdict": "✅"
+    },
+    {
+      "id": "M-2",
+      "title": "メタデータ 1024 バイトは通る",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "F670F0B09881322AAE6AE7A712BB65AF5FEDCBDBA62C8FFD529C122BBBDC0727",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/F670F0B09881322AAE6AE7A712BB65AF5FEDCBDBA62C8FFD529C122BBBDC0727"
+    },
+    {
+      "id": "M-2",
+      "title": "メタデータ 1025 バイトは拒否",
+      "expect": "拒否",
+      "result": "temMALFORMED",
+      "hash": "0B93163F20C65C03E8D2D0EFE5898F8DF3A55818B0E25A33FE9322E1F87EAF3B",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/0B93163F20C65C03E8D2D0EFE5898F8DF3A55818B0E25A33FE9322E1F87EAF3B"
+    },
+    {
+      "id": "M-3",
+      "title": "申し込み前に発行者が許可を出せない",
+      "expect": "拒否",
+      "result": "tecOBJECT_NOT_FOUND",
+      "hash": "6FC45146BC7E892389C38D8A5FCC09419B1204C68F395C616461C204BB435E04",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/6FC45146BC7E892389C38D8A5FCC09419B1204C68F395C616461C204BB435E04"
+    },
+    {
+      "id": "M-4",
+      "title": "市民の申し込み",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "70E40CE56330B04AB6291053C3AF0DBF37A8A6ACE879565903369C5A72C3F314",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/70E40CE56330B04AB6291053C3AF0DBF37A8A6ACE879565903369C5A72C3F314"
+    },
+    {
+      "id": "M-4",
+      "title": "発行者の許可",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "E7991407A0E8F95FE40B243836DF2D4706B744E8A5A932F1B7EC5E939B19B802",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/E7991407A0E8F95FE40B243836DF2D4706B744E8A5A932F1B7EC5E939B19B802"
+    },
+    {
+      "id": "M-6",
+      "title": "発行用 → 給付用（発行）",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "593A9B022F3FA4D74C44A4C7957501627483ED29F9D4EECDD4E9BE2FD4F8EDAB",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/593A9B022F3FA4D74C44A4C7957501627483ED29F9D4EECDD4E9BE2FD4F8EDAB"
+    },
+    {
+      "id": "M-6",
+      "title": "給付用 → 市民",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "FF3A1A6C77033FDC4AEEC9FED27B7D9AA51AA1AFD7D8343646600C670F01DF18",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/FF3A1A6C77033FDC4AEEC9FED27B7D9AA51AA1AFD7D8343646600C670F01DF18"
+    },
+    {
+      "id": "M-6",
+      "title": "OutstandingAmount が 500 増える",
+      "expect": "—",
+      "result": "0 → 500",
+      "verdict": "✅"
+    },
+    {
+      "id": "M-5",
+      "title": "許可のない市民に送れない",
+      "expect": "拒否（tecNO_AUTH）",
+      "result": "tecNO_AUTH",
+      "hash": "2313F6F687058A0E0FC1149974CF8271F4C57B611D85174BE6C777F38B52C0E1",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/2313F6F687058A0E0FC1149974CF8271F4C57B611D85174BE6C777F38B52C0E1"
+    },
+    {
+      "id": "M-7",
+      "title": "別の市町村の避難所に送れない",
+      "expect": "拒否（tecNO_AUTH）",
+      "result": "tecNO_AUTH",
+      "hash": "8ABA3F138639DBC53E1623A13054B8B2487D511F7A6C0E89A87D1E0D55B5F7FE",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/8ABA3F138639DBC53E1623A13054B8B2487D511F7A6C0E89A87D1E0D55B5F7FE"
+    },
+    {
+      "id": "M-8",
+      "title": "事業者 → 発行用（返却）",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "2FCBC77992DA0325FC9640F45C47B5EC5BC31B1839CD2F89542ED8797887FE27",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/2FCBC77992DA0325FC9640F45C47B5EC5BC31B1839CD2F89542ED8797887FE27"
+    },
+    {
+      "id": "M-8",
+      "title": "OutstandingAmount が 30 減る",
+      "expect": "—",
+      "result": "500 → 470",
+      "verdict": "✅"
+    },
+    {
+      "id": "M-9",
+      "title": "RequireAuth と併用して Clawback",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "633280B7F01EB39D218F88321EB23723271EB3E9936BFB6CB953A757E9B7DF35",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/633280B7F01EB39D218F88321EB23723271EB3E9936BFB6CB953A757E9B7DF35"
+    },
+    {
+      "id": "M-9",
+      "title": "市民の残高が 20 減る",
+      "expect": "—",
+      "result": "70 → 50",
+      "verdict": "✅"
+    },
+    {
+      "id": "M-10",
+      "title": "発行者が許可を取り消せる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "01B139067BD2916E26804C7462E8139E1AB04A860DC28977FC07AE70AE575726",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/01B139067BD2916E26804C7462E8139E1AB04A860DC28977FC07AE70AE575726"
+    },
+    {
+      "id": "M-10",
+      "title": "取り消し後は送れない",
+      "expect": "拒否",
+      "result": "tecNO_AUTH",
+      "hash": "683F26BFE16CDAF9307BA238249804C876EAE81E7F2CCF26019B029223AAAB19",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/683F26BFE16CDAF9307BA238249804C876EAE81E7F2CCF26019B029223AAAB19"
+    },
+    {
+      "id": "M-11",
+      "title": "上限を超える発行は拒否（発行済み 450、上限 1000 に対して 551）",
+      "expect": "拒否",
+      "result": "tecPATH_PARTIAL",
+      "hash": "62DE0FE9C01745706E8B8BE19837752F5AE03010D6124931009BA139179E0D68",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/62DE0FE9C01745706E8B8BE19837752F5AE03010D6124931009BA139179E0D68"
+    }
+  ]
+}

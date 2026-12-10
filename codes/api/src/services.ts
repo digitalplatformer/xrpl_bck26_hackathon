@@ -1,0 +1,603 @@
+/**
+ * ①〜⑧の処理（spec/overview-flow.html の番号）と、キーパー・Clawback・被害スコア・IDブリッジ。
+ * 規則の計算は rules.ts、台帳への送信は ledger.ts。①寄付は setup が行う。
+ */
+import { DONATION_MEMO, type ItemCode, type ShelterId, type SupplierId } from "@bck2026/config";
+import { type Tx, memo, mpt, mptBalance, rlusd, roundCents } from "@bck2026/xrpl-kit";
+import { convertStringToHex } from "xrpl";
+import type { Database } from "./db.ts";
+import { type Ledger, credentialsOf, fromRippleTime, innerSequence, txLink } from "./ledger.ts";
+import {
+  type DeliveryPlan,
+  type Items,
+  type OrderRequest,
+  type ScoreRow,
+  type Settlement,
+  damageClassOf,
+  escrowSchedule,
+  planOrder,
+  planRedeem,
+  scoreAt,
+  scoreHistory,
+  settleDelivery,
+} from "./rules.ts";
+import { nextId, nowIso } from "./store.ts";
+
+/** 4xx で返すエラー */
+export class ApiError extends Error {
+  constructor(
+    readonly status: 400 | 404 | 409,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** デモの設定。1日の長さと猶予は受付ごとに API が決める（01）。値は環境変数で変えられる */
+export const SETTINGS = {
+  daySeconds: Number(process.env.DAY_SECONDS ?? 120),
+  graceSeconds: Number(process.env.GRACE_SECONDS ?? 30),
+  /** 受付の Batch の給付エスクローは5本まで（内側8件の上限。04） */
+  maxDays: 5,
+  /** 基金分の配分：在所者1人あたり（03。amountScale を掛ける） */
+  fundPerPerson: 2,
+  /** 事業者の値段（06。仮の値。amountScale を掛ける） */
+  prices: { water: 0.1, food: 0.2, diaper: 0.4 } as Record<ItemCode, number>,
+  /** 被害スコアの初期値（区分ごと。デモの値。07） */
+  initialScores: { small: 22, medium: 47, large: 86 },
+};
+
+export const LOC_TYPE = (sid: string) => `FLOOD26:LOC:${sid}`;
+export const ID_VERIFIED = "FLOOD26:ID:VERIFIED";
+const hex = convertStringToHex;
+
+export interface Deps {
+  db: Database;
+  ledger: Ledger;
+}
+
+const json = <T>(s: string | null | undefined): T => JSON.parse(s ?? "null") as T;
+const shelterIds = (d: Deps) => Object.keys(d.ledger.world.shelters) as ShelterId[];
+const supplierIds = (d: Deps) => Object.keys(d.ledger.world.suppliers) as SupplierId[];
+const scale = (d: Deps, v: number) => roundCents(v * d.ledger.world.demo.amountScale);
+const cityId = (d: Deps) => d.ledger.world.mpt.city.issuanceId;
+const fundId = (d: Deps) => d.ledger.world.mpt.fund.issuanceId;
+
+function assertShelter(d: Deps, sid: string): asserts sid is ShelterId {
+  if (!(sid in d.ledger.world.shelters)) throw new ApiError(404, `避難所 ${sid} はありません`);
+}
+function assertSupplier(d: Deps, wid: string): asserts wid is SupplierId {
+  if (!(wid in d.ledger.world.suppliers)) throw new ApiError(404, `事業者 ${wid} はありません`);
+}
+function citizenKey(d: Deps, cid: string): string {
+  if (!(cid in d.ledger.world.accounts.citizens)) throw new ApiError(404, `市民 ${cid} はいません`);
+  return `citizens.${cid}`;
+}
+export const prices = (d: Deps) =>
+  Object.fromEntries(Object.entries(SETTINGS.prices).map(([k, v]) => [k, scale(d, v)])) as Record<ItemCode, number>;
+
+// ---------- 被害スコア（07。台帳には書かない） ----------
+
+export async function scoreRows(d: Deps): Promise<ScoreRow[]> {
+  let rows = await d.db.query<{ district: string; from_at: string; score: number }>("SELECT district, from_at, score FROM scores");
+  if (!rows.length) {
+    // 初期値：避難所のある地区を、デモの被害区分（小・中・大）に合う値で始める
+    for (const s of Object.values(d.ledger.world.shelters)) {
+      await d.db.query("INSERT INTO scores (district, from_at, score) VALUES (?, ?, ?)", [s.district, d.ledger.world.createdAt, SETTINGS.initialScores[s.damageClass]]);
+    }
+    rows = await d.db.query("SELECT district, from_at, score FROM scores");
+  }
+  return rows.map((r) => ({ district: r.district, from: r.from_at, score: Number(r.score) }));
+}
+
+export async function getScores(d: Deps) {
+  return scoreHistory(await scoreRows(d));
+}
+
+/** スコアを足す（過去の行は変えない） */
+export async function addScore(d: Deps, body: { district: string; score: number; from?: string }) {
+  if (!Object.values(d.ledger.world.shelters).some((s) => s.district === body.district) || !(body.score >= 0 && body.score <= 100)) {
+    throw new ApiError(400, "地区かスコア（0〜100）が正しくありません");
+  }
+  await scoreRows(d);
+  await d.db.query("INSERT INTO scores (district, from_at, score) VALUES (?, ?, ?)", [body.district, body.from ?? nowIso(), Math.round(body.score * 10) / 10]);
+  return getScores(d);
+}
+
+/** 避難所ごとのいまの倍率（事業者が事前に確かめる。03） */
+export async function getRates(d: Deps) {
+  const rows = await scoreRows(d);
+  return shelterIds(d).map((sid) => {
+    const district = d.ledger.world.shelters[sid].district;
+    const score = scoreAt(rows, district, new Date()) ?? 0;
+    const damageClass = damageClassOf(score);
+    return { shelterId: sid, district, score, damageClass, multiplier: d.ledger.world.multipliers[damageClass] };
+  });
+}
+
+// ---------- IDブリッジ（07） ----------
+
+/** PPID ごとに1つのアドレスにだけ本人確認の Credential を出す */
+export async function verifyIdentity(d: Deps, body: { ppid: string; citizenId: string }) {
+  const address = d.ledger.address(citizenKey(d, body.citizenId));
+  const [linked] = await d.db.query<{ ppid: string; address: string; hash: string }>("SELECT * FROM id_links WHERE ppid = ? OR address = ?", [body.ppid, address]);
+  if (linked) {
+    if (linked.ppid === body.ppid && linked.address === address) return { already: true, transaction: txLink(linked.hash) };
+    throw new ApiError(409, "この PPID かアドレスは、すでに別の組み合わせで本人確認しています（二重受給の防止）");
+  }
+  const bridge = d.ledger.wallet("idBridge");
+  const r = await d.ledger.submit(bridge, { TransactionType: "CredentialCreate", Account: bridge.address, Subject: address, CredentialType: hex(ID_VERIFIED) }, "本人確認の Credential");
+  await d.db.query("INSERT INTO id_links (ppid, address, hash, created_at) VALUES (?, ?, ?, ?)", [body.ppid, address, r.hash!, nowIso()]);
+  return { already: false, transaction: txLink(r.hash) };
+}
+
+// ---------- ② 受付（04） ----------
+
+export async function receive(d: Deps, sid: string, body: { citizenId: string; days?: number }) {
+  assertShelter(d, sid);
+  const started = Date.now();
+  const { world } = d.ledger;
+  const citizen = d.ledger.wallet(citizenKey(d, body.citizenId));
+  const reception = d.ledger.wallet(`shelters.${sid}.reception`);
+  const shelter = d.ledger.address(`shelters.${sid}.shelter`);
+  const benefit = d.ledger.address(`shelters.${sid}.benefit`);
+  const issuer = world.accounts.issuer;
+  const days = Math.max(1, Math.min(SETTINGS.maxDays, body.days ?? SETTINGS.maxDays));
+
+  // 二重受給の確認：本人確認の Credential があり、有効な所在 Credential がないこと（台帳で）
+  const now = await d.ledger.now();
+  const creds = await credentialsOf(d.ledger, citizen.address);
+  const idCred = creds.find((c) => c.issuer === world.accounts.idBridge && c.type === ID_VERIFIED);
+  if (!idCred) throw new ApiError(400, "IDブリッジの本人確認の Credential がありません（先に本人確認をしてください）");
+  if (creds.some((c) => c.type.startsWith("FLOOD26:LOC:") && c.accepted && (c.expiration === undefined || c.expiration > now))) {
+    throw new ApiError(409, "有効な所在 Credential をすでに持っています（二重受給）");
+  }
+
+  const transactions: Record<string, unknown> = {};
+  // ① 保有の準備と委任（初回だけ）
+  if ((await mptBalance(await d.ledger.client(), cityId(d), citizen.address)) === undefined) {
+    // 市民の XRP はリザーブの分しかないので、委任の手数料の分を避難所が先に送る
+    const sh = d.ledger.wallet(`shelters.${sid}.shelter`);
+    await d.ledger.submit(sh, { TransactionType: "Payment", Account: sh.address, Destination: citizen.address, Amount: "20000" }, "委任の手数料の送付");
+    const delegate = (to: string, p: string) => ({ TransactionType: "DelegateSet", Account: citizen.address, Authorize: to, Permissions: [{ Permission: { PermissionValue: p } }] });
+    transactions.delegatePayment = txLink((await d.ledger.submit(citizen, delegate(shelter, "Payment"), "避難所への Payment の委任")).hash);
+    transactions.delegateAccept = txLink((await d.ledger.submit(citizen, delegate(reception.address, "CredentialAccept"), "受付端末への CredentialAccept の委任")).hash);
+    const b1 = await d.ledger.batch(
+      reception,
+      [
+        { TransactionType: "MPTokenAuthorize", Account: citizen.address, MPTokenIssuanceID: cityId(d) },
+        { TransactionType: "MPTokenAuthorize", Account: issuer, Delegate: reception.address, MPTokenIssuanceID: cityId(d), Holder: citizen.address },
+      ],
+      [citizen],
+      "受付①（保有の準備）",
+    );
+    transactions.batch1 = txLink(b1.hash);
+  }
+
+  // ② 所在 Credential と給付エスクロー
+  const start = now + 10;
+  const schedule = escrowSchedule(start, days, SETTINGS.daySeconds, SETTINGS.graceSeconds);
+  const locExpiration = start + days * SETTINGS.daySeconds;
+  const daily = world.demo.dailyBenefitUsd;
+  const inners: Tx[] = [
+    { TransactionType: "CredentialCreate", Account: issuer, Delegate: reception.address, Subject: citizen.address, CredentialType: hex(LOC_TYPE(sid)), Expiration: locExpiration },
+    { TransactionType: "CredentialAccept", Account: citizen.address, Issuer: issuer, CredentialType: hex(LOC_TYPE(sid)) },
+  ];
+  if (!idCred.accepted) inners.push({ TransactionType: "CredentialAccept", Account: citizen.address, Issuer: world.accounts.idBridge, CredentialType: hex(ID_VERIFIED) });
+  const firstEscrow = inners.length;
+  for (const w of schedule) {
+    inners.push({
+      TransactionType: "EscrowCreate",
+      Account: benefit,
+      Delegate: reception.address,
+      Destination: citizen.address,
+      Amount: mpt(cityId(d), daily),
+      FinishAfter: w.finishAfter,
+      CancelAfter: w.cancelAfter,
+    });
+  }
+  const b2 = await d.ledger.batch(reception, inners, [citizen], "受付②（給付）");
+  transactions.batch2 = txLink(b2.hash);
+
+  await d.db.query("DELETE FROM citizens WHERE id = ?", [body.citizenId]);
+  await d.db.query("INSERT INTO citizens (id, shelter_id, address, start_time, days, loc_expiration, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    body.citizenId, sid, citizen.address, start, days, locExpiration, nowIso(),
+  ]);
+  for (const [i, w] of schedule.entries()) {
+    const seq = innerSequence(b2, firstEscrow + i);
+    await d.db.query(
+      "INSERT INTO escrows (id, citizen_id, shelter_id, day, owner, sequence, amount, finish_after, cancel_after, state, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [`${benefit}:${seq}`, body.citizenId, sid, w.day, benefit, seq, daily, w.finishAfter, w.cancelAfter, "pending", b2.inner[firstEscrow + i]?.hash ?? null],
+    );
+  }
+  return {
+    citizenId: body.citizenId,
+    shelterId: sid,
+    days,
+    dailyBenefit: daily,
+    locationExpiresAt: fromRippleTime(locExpiration).toISOString(),
+    escrows: schedule.map((w) => ({ day: w.day, finishAfter: fromRippleTime(w.finishAfter).toISOString(), cancelAfter: fromRippleTime(w.cancelAfter).toISOString() })),
+    transactions,
+    /** 受付から検証済みまでにかかった時間（ミリ秒）。速さを見せるため */
+    elapsedMs: Date.now() - started,
+  };
+}
+
+// ---------- ④ 希望用品の申告（04・05。台帳には書かない） ----------
+
+interface EscrowRow {
+  id: string;
+  citizen_id: string;
+  owner: string;
+  sequence: number;
+  amount: number;
+  finish_after: number;
+  cancel_after: number;
+  state: string;
+}
+
+/** 本人が今使える市分：手元の残高＋今日の給付エスクロー（まだ完了していないもの） */
+async function availableOf(d: Deps, cid: string, now: number): Promise<{ available: number; today?: EscrowRow }> {
+  const address = d.ledger.address(citizenKey(d, cid));
+  const held = (await mptBalance(await d.ledger.client(), cityId(d), address)) ?? 0;
+  const [today] = await d.db.query<EscrowRow>(
+    "SELECT * FROM escrows WHERE citizen_id = ? AND state = 'pending' AND finish_after <= ? AND cancel_after > ? ORDER BY day",
+    [cid, now, now],
+  );
+  return { available: roundCents(held + (today ? Number(today.amount) : 0)), ...(today ? { today } : {}) };
+}
+
+async function citizenAt(d: Deps, sid: string, cid: string) {
+  const [c] = await d.db.query<{ id: string; shelter_id: string }>("SELECT id, shelter_id FROM citizens WHERE id = ?", [cid]);
+  if (!c || c.shelter_id !== sid) throw new ApiError(400, `${cid} はこの避難所で受付していません`);
+}
+
+/** fundLeft と割引（割引の受付の終わりの後は null） */
+async function discountRule(d: Deps, sid: ShelterId) {
+  const { world } = d.ledger;
+  const fundLeft = (await mptBalance(await d.ledger.client(), fundId(d), d.ledger.address(`shelters.${sid}.shelter`))) ?? 0;
+  const discount = Date.now() < Date.parse(world.deadlines.discountEnd) ? { item: DONATION_MEMO.purpose, rate: DONATION_MEMO.discountRate / 100 } : null;
+  return { fundLeft, discount };
+}
+
+export async function submitRequest(d: Deps, sid: string, body: { citizenId: string; items: Items; staffId?: string }) {
+  assertShelter(d, sid);
+  await citizenAt(d, sid, body.citizenId);
+  const items: Items = {};
+  for (const [k, v] of Object.entries(body.items ?? {})) {
+    if (!d.ledger.world.items.includes(k as ItemCode) || !Number.isInteger(v) || v < 0 || v > 9) throw new ApiError(400, `品目か数が正しくありません（${k}）`);
+    if (v > 0) items[k as ItemCode] = v;
+  }
+  // 今日伝えられる量の上限（本人が使える市分。おむつは割引が効く前提。05）
+  const { available } = await availableOf(d, body.citizenId, await d.ledger.now());
+  const plan = planOrder([{ citizenId: body.citizenId, items, available }], { prices: prices(d), ...(await discountRule(d, sid)), suppliers: supplierIds(d) });
+  if (plan.excluded.length) throw new ApiError(400, "今日伝えられる量を超えます");
+  await d.db.query("DELETE FROM requests WHERE citizen_id = ? AND state = 'requested'", [body.citizenId]);
+  const id = await nextId(d.db, "requests", "Q");
+  await d.db.query("INSERT INTO requests (id, citizen_id, shelter_id, items, staff_id, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    id, body.citizenId, sid, JSON.stringify(items), body.staffId ?? null, "requested", nowIso(),
+  ]);
+  return { id, citizenId: body.citizenId, items, staffId: body.staffId ?? null };
+}
+
+export async function listRequests(d: Deps, sid: string) {
+  assertShelter(d, sid);
+  const rows = await d.db.query<{ id: string; citizen_id: string; items: string; staff_id: string | null; state: string; created_at: string }>(
+    "SELECT * FROM requests WHERE shelter_id = ? ORDER BY created_at",
+    [sid],
+  );
+  return rows.map((r) => ({ id: r.id, citizenId: r.citizen_id, items: json<Items>(r.items), staffId: r.staff_id, state: r.state, createdAt: r.created_at }));
+}
+
+// ---------- ⑥ 19:00 の発注（04） ----------
+
+export async function placeOrder(d: Deps, sid: string) {
+  assertShelter(d, sid);
+  const now = await d.ledger.now();
+  const reqs = await d.db.query<{ id: string; citizen_id: string; items: string }>(
+    "SELECT id, citizen_id, items FROM requests WHERE shelter_id = ? AND state = 'requested' ORDER BY created_at",
+    [sid],
+  );
+  if (!reqs.length) throw new ApiError(400, "申告がありません");
+  const today: Record<string, EscrowRow | undefined> = {};
+  const orderReqs: OrderRequest[] = [];
+  for (const r of reqs) {
+    const a = await availableOf(d, r.citizen_id, now);
+    today[r.citizen_id] = a.today;
+    orderReqs.push({ citizenId: r.citizen_id, items: json<Items>(r.items), available: a.available });
+  }
+  const plan = planOrder(orderReqs, { prices: prices(d), ...(await discountRule(d, sid)), suppliers: supplierIds(d) });
+
+  // 発注に含めた人の、その日の給付エスクローを完了させる（避難所が送る。条件のないエスクローは誰でも完了できる）
+  const shelter = d.ledger.wallet(`shelters.${sid}.shelter`);
+  const finishes = plan.included.flatMap((p) => {
+    const e = today[p.citizenId];
+    return e ? [{ e, tx: { TransactionType: "EscrowFinish", Account: shelter.address, Owner: e.owner, OfferSequence: Number(e.sequence) } as Tx }] : [];
+  });
+  const sent = finishes.length ? await d.ledger.sendMany(shelter, finishes.map((f) => f.tx), "給付エスクローの完了") : [];
+  for (const f of finishes) await d.db.query("UPDATE escrows SET state = 'finished' WHERE id = ?", [f.e.id]);
+
+  const orderId = await nextId(d.db, "orders", "O");
+  await d.db.query("INSERT INTO orders (id, shelter_id, plan, created_at) VALUES (?, ?, ?, ?)", [orderId, sid, JSON.stringify(plan), nowIso()]);
+  for (const r of reqs) {
+    await d.db.query("UPDATE requests SET state = ? WHERE id = ?", [plan.excluded.includes(r.citizen_id) ? "excluded" : "ordered", r.id]);
+  }
+  const deliveries = [];
+  for (const del of plan.deliveries) {
+    const id = `D-${orderId.slice(2)}-${sid}-${del.supplierId}`;
+    await d.db.query("INSERT INTO deliveries (id, order_id, shelter_id, supplier_id, plan, state) VALUES (?, ?, ?, ?, ?, ?)", [id, orderId, sid, del.supplierId, JSON.stringify(del), "ordered"]);
+    deliveries.push({ id, supplierId: del.supplierId, items: Object.fromEntries(del.lines.map((l) => [l.item, l.units.length])) });
+  }
+  return { orderId, included: plan.included, excluded: plan.excluded, fundUsed: plan.fundUsed, deliveries, escrowFinish: sent.map((s) => txLink(s.hash)) };
+}
+
+export async function listDeliveries(d: Deps, where: { shelterId?: string; supplierId?: string }) {
+  const rows = await d.db.query<{
+    id: string; order_id: string; shelter_id: string; supplier_id: string; plan: string; state: string; settlement: string | null;
+    exchange_hash: string | null; closed_at: string | null; redemption_id: string | null;
+  }>(
+    where.shelterId ? "SELECT * FROM deliveries WHERE shelter_id = ? ORDER BY id" : "SELECT * FROM deliveries WHERE supplier_id = ? ORDER BY id",
+    [where.shelterId ?? where.supplierId ?? ""],
+  );
+  return rows.map((r) => {
+    const plan = json<DeliveryPlan>(r.plan);
+    return {
+      id: r.id,
+      orderId: r.order_id,
+      shelterId: r.shelter_id,
+      supplierId: r.supplier_id,
+      items: Object.fromEntries(plan.lines.map((l) => [l.item, l.units.length])),
+      state: r.state,
+      settlement: json<Settlement | null>(r.settlement),
+      exchange: txLink(r.exchange_hash ?? undefined),
+      closedAt: r.closed_at,
+      redemptionId: r.redemption_id,
+    };
+  });
+}
+
+// ---------- ⑤ 届いた物の支払い と ⑦ 納品と支払い（04・06） ----------
+
+export async function receiveDelivery(d: Deps, sid: string, did: string, body: { received?: Items }) {
+  assertShelter(d, sid);
+  const [row] = await d.db.query<{ plan: string; state: string; supplier_id: SupplierId }>("SELECT plan, state, supplier_id FROM deliveries WHERE id = ? AND shelter_id = ?", [did, sid]);
+  if (!row) throw new ApiError(404, `配達 ${did} はありません`);
+  if (row.state !== "ordered") throw new ApiError(409, "この配達は受け取り済みです");
+  const s = settleDelivery(json<DeliveryPlan>(row.plan), prices(d), body.received);
+  const shelter = d.ledger.wallet(`shelters.${sid}.shelter`);
+  const supplier = d.ledger.wallet(`suppliers.${row.supplier_id}`);
+  const ref = memo({ delivery_id: did });
+
+  // ⑤ 集金：届いた分の割引後の額を、本人ごとに市民→避難所（委任で避難所が送る。Memo に配達の ID）
+  const collects: Tx[] = Object.entries(s.collect)
+    .filter(([, v]) => v > 0)
+    .map(([cid, v]) => ({
+      TransactionType: "Payment",
+      Account: d.ledger.address(citizenKey(d, cid)),
+      Delegate: shelter.address,
+      Destination: shelter.address,
+      Amount: mpt(cityId(d), v),
+      Memos: [ref],
+    }));
+  const collected = collects.length ? await d.ledger.sendMany(shelter, collects, "届いた分の集金") : [];
+
+  // ⑦ 交換：避難所→事業者の市分・基金分と、事業者の納品の記録（両者が署名する1件の Batch）
+  let exchange: { hash?: string; closedAt?: string } = {};
+  if (s.city > 0 || s.fund > 0) {
+    const inners: Tx[] = [];
+    if (s.city > 0) inners.push({ TransactionType: "Payment", Account: shelter.address, Destination: supplier.address, Amount: mpt(cityId(d), s.city), Memos: [ref] });
+    if (s.fund > 0) {
+      inners.push({
+        TransactionType: "Payment", Account: shelter.address, Destination: supplier.address, Amount: mpt(fundId(d), s.fund),
+        Memos: [memo({ delivery_id: did, fund_lines: s.fundLines.map(([item, v]) => [item, v.toFixed(2)]) })],
+      });
+    }
+    // 納品の記録：事業者→避難所の 1 drop の XRP（Memo に配達の ID、避難所の ID、品目と数量）
+    inners.push({
+      TransactionType: "Payment", Account: supplier.address, Destination: shelter.address, Amount: "1",
+      Memos: [memo({ type: "delivery", delivery_id: did, shelter_id: sid, items: Object.entries(s.received).filter(([, q]) => q).map(([item, q]) => [item, q]) })],
+    });
+    const r = await d.ledger.batch(shelter, inners, [supplier], "交換");
+    const closedAt = (await d.ledger.closedAt(r.ledgerIndex!)).toISOString();
+    exchange = { hash: r.hash!, closedAt };
+  }
+  await d.db.query("UPDATE deliveries SET state = 'received', settlement = ?, exchange_hash = ?, closed_at = ? WHERE id = ?", [
+    JSON.stringify(s), exchange.hash ?? null, exchange.closedAt ?? null, did,
+  ]);
+  return { deliveryId: did, settlement: s, collect: collected.map((c) => txLink(c.hash)), exchange: txLink(exchange.hash), closedAt: exchange.closedAt ?? null };
+}
+
+// ---------- ③ 基金分の配分（03） ----------
+
+/** 在所者数に比例した額まで、減った分を基金の受け取り用から避難所に送る（初回の配分と補充を兼ねる） */
+export async function allocateFund(d: Deps) {
+  const { world } = d.ledger;
+  const c = await d.ledger.client();
+  const now = await d.ledger.now();
+  const receiver = d.ledger.wallet("fundReceiver");
+  let reserve = (await mptBalance(c, fundId(d), receiver.address)) ?? 0;
+  const [done] = await d.db.query<{ total: number | null }>("SELECT SUM(amount) AS total FROM allocations");
+  let allocatedBefore = Number(done?.total ?? 0);
+  const results = [];
+  for (const sid of shelterIds(d)) {
+    const [cnt] = await d.db.query<{ n: number }>("SELECT COUNT(*) AS n FROM citizens WHERE shelter_id = ? AND loc_expiration > ?", [sid, now]);
+    const residents = Number(cnt?.n ?? 0);
+    const address = d.ledger.address(`shelters.${sid}.shelter`);
+    const balance = (await mptBalance(c, fundId(d), address)) ?? 0;
+    const target = roundCents(residents * scale(d, SETTINGS.fundPerPerson));
+    const amount = roundCents(Math.min(Math.max(0, target - balance), reserve));
+    if (amount <= 0) {
+      results.push({ shelterId: sid, residents, balance, amount: 0 });
+      continue;
+    }
+    // 元になった寄付：基金の受け取り用の基金分MPTを古い寄付から順に使ったとみなす（表示のための約束。03）
+    const donations: string[] = [];
+    let acc = 0;
+    for (const dn of world.donations) {
+      const from = acc;
+      acc += dn.fundMpt;
+      if (acc > allocatedBefore && from < allocatedBefore + amount) donations.push(dn.id);
+    }
+    const id = await nextId(d.db, "allocations", "A");
+    const r = await d.ledger.submit(
+      receiver,
+      { TransactionType: "Payment", Account: receiver.address, Destination: address, Amount: mpt(fundId(d), amount), Memos: [memo({ allocation_id: id, donations })] },
+      "基金分の配分",
+    );
+    await d.db.query("INSERT INTO allocations (id, shelter_id, amount, donations, hash, created_at) VALUES (?, ?, ?, ?, ?, ?)", [id, sid, amount, JSON.stringify(donations), r.hash!, nowIso()]);
+    reserve = roundCents(reserve - amount);
+    allocatedBefore = roundCents(allocatedBefore + amount);
+    results.push({ shelterId: sid, residents, balance, amount, donations, transaction: txLink(r.hash) });
+  }
+  return { allocations: results, reserveLeft: reserve };
+}
+
+// ---------- ⑧ 換金（03・06） ----------
+
+export async function redeem(d: Deps, wid: string) {
+  assertSupplier(d, wid);
+  const { world } = d.ledger;
+  const rows = await d.db.query<{ id: string; shelter_id: ShelterId; settlement: string; closed_at: string }>(
+    "SELECT id, shelter_id, settlement, closed_at FROM deliveries WHERE supplier_id = ? AND state = 'received' AND redemption_id IS NULL AND exchange_hash IS NOT NULL ORDER BY closed_at",
+    [wid],
+  );
+  if (!rows.length) throw new ApiError(400, "換金できる交換がありません");
+  const scores = await scoreRows(d);
+  const exchanges = rows.map((r) => {
+    const s = json<Settlement>(r.settlement);
+    return {
+      shelterId: r.shelter_id,
+      district: world.shelters[r.shelter_id].district,
+      closedAt: new Date(r.closed_at),
+      city: s.city,
+      fund: s.fund,
+      items: Object.entries(s.received).filter(([, q]) => q).map(([i]) => i as ItemCode),
+      fundItems: s.fundLines.map(([i]) => i),
+    };
+  });
+  const now = Date.now();
+  const plan = planRedeem(exchanges, {
+    scores,
+    multipliers: world.multipliers,
+    allowedItems: world.items,
+    fundPurpose: DONATION_MEMO.purpose,
+    cityOpen: now < Date.parse(world.deadlines.cityRedeemDeadline),
+    fundOpen: now < Date.parse(world.deadlines.fundRedeemDeadline),
+  });
+  if (plan.city.mpt <= 0 && plan.fund.mpt <= 0) throw new ApiError(400, "換金できる額がありません（締め切りの後か、品目の照合で外れた）");
+
+  const id = await nextId(d.db, "redemptions", "R");
+  const version = scoreHistory(scores).version;
+  const supplier = d.ledger.wallet(`suppliers.${wid}`);
+  const ownFunds = d.ledger.wallet("ownFunds");
+  const receiver = d.ledger.wallet("fundReceiver");
+  const inners: Tx[] = [];
+  const signers = [];
+  // 事業者→発行用：MPT の返却
+  if (plan.city.mpt > 0) inners.push({ TransactionType: "Payment", Account: supplier.address, Destination: world.accounts.issuer, Amount: mpt(cityId(d), plan.city.mpt) });
+  if (plan.fund.mpt > 0) inners.push({ TransactionType: "Payment", Account: supplier.address, Destination: world.accounts.issuer, Amount: mpt(fundId(d), plan.fund.mpt) });
+  // 市町村→事業者：RLUSD（MPT × 倍率）。Memo に使ったスコアと倍率の内訳（市町村の署名が及ぶよう内側に書く）
+  if (plan.city.mpt > 0) {
+    inners.push({
+      TransactionType: "Payment", Account: ownFunds.address, Destination: supplier.address, Amount: rlusd(plan.city.rlusd.toFixed(2)),
+      Memos: [memo({ type: "redeem", redeem_id: id, fund: "city", score_version: version, lines: plan.city.lines })],
+    });
+    signers.push(ownFunds);
+  }
+  if (plan.fund.mpt > 0) {
+    inners.push({
+      TransactionType: "Payment", Account: receiver.address, Destination: supplier.address, Amount: rlusd(plan.fund.rlusd.toFixed(2)),
+      Memos: [memo({ type: "redeem", redeem_id: id, fund: "fund", score_version: version, lines: plan.fund.lines })],
+    });
+    signers.push(receiver);
+  }
+  const r = await d.ledger.batch(supplier, inners, signers, "換金");
+  await d.db.query("INSERT INTO redemptions (id, supplier_id, plan, hash, created_at) VALUES (?, ?, ?, ?, ?)", [id, wid, JSON.stringify(plan), r.hash!, nowIso()]);
+  for (const [i, row] of rows.entries()) {
+    const rejected = plan.rejected.some((x) => x.index === i);
+    await d.db.query("UPDATE deliveries SET redemption_id = ? WHERE id = ?", [rejected ? `${id}:rejected` : id, row.id]);
+  }
+  return { redemptionId: id, scoreVersion: version, ...plan, transaction: txLink(r.hash) };
+}
+
+// ---------- キーパー（03） ----------
+
+/** 期限を過ぎた給付エスクローを、権限のないキーパーが EscrowCancel で給付用に戻す */
+export async function cancelExpired(d: Deps) {
+  const now = await d.ledger.now();
+  const rows = await d.db.query<EscrowRow>("SELECT * FROM escrows WHERE state = 'pending' AND cancel_after < ? ORDER BY cancel_after", [now]);
+  if (!rows.length) return { cancelled: [], transactions: [] };
+  const keeper = d.ledger.wallet("keeper");
+  const sent = await d.ledger.sendMany(
+    keeper,
+    rows.map((e) => ({ TransactionType: "EscrowCancel", Account: keeper.address, Owner: e.owner, OfferSequence: Number(e.sequence) })),
+    "期限切れの給付エスクローの取り消し",
+  );
+  for (const e of rows) await d.db.query("UPDATE escrows SET state = 'cancelled' WHERE id = ?", [e.id]);
+  return {
+    cancelled: rows.map((e) => ({ citizenId: e.citizen_id, amount: Number(e.amount), cancelAfter: fromRippleTime(Number(e.cancel_after)).toISOString() })),
+    transactions: sent.map((s) => txLink(s.hash)),
+  };
+}
+
+// ---------- Clawback（03） ----------
+
+/**
+ * 換金の締め切りの後、避難所に残った基金分の枠と市分を Clawback し、基金の受け取り用の未配分の基金分MPTを発行用に返す。
+ * 市民と事業者の残高は対象外。force はデモ用（締め切りの前でも送る）。
+ */
+export async function clawback(d: Deps, force = false) {
+  const { world } = d.ledger;
+  const c = await d.ledger.client();
+  const now = Date.now();
+  const fundClosed = force || now > Date.parse(world.deadlines.fundRedeemDeadline);
+  const cityClosed = force || now > Date.parse(world.deadlines.cityRedeemDeadline);
+  const issuer = d.ledger.wallet("issuer");
+  const txs: Tx[] = [];
+  const done: { shelterId: string; kind: "city" | "fund"; amount: number }[] = [];
+  for (const sid of shelterIds(d)) {
+    const holder = d.ledger.address(`shelters.${sid}.shelter`);
+    for (const [kind, open, id] of [["fund", fundClosed, fundId(d)], ["city", cityClosed, cityId(d)]] as const) {
+      if (!open) continue;
+      const bal = (await mptBalance(c, id, holder)) ?? 0;
+      if (bal <= 0) continue;
+      txs.push({ TransactionType: "Clawback", Account: issuer.address, Amount: mpt(id, bal), Holder: holder });
+      done.push({ shelterId: sid, kind, amount: bal });
+    }
+  }
+  const sent = txs.length ? await d.ledger.sendMany(issuer, txs, "Clawback") : [];
+  let returned: { amount: number; transaction: ReturnType<typeof txLink> } | null = null;
+  if (fundClosed) {
+    const receiver = d.ledger.wallet("fundReceiver");
+    const bal = (await mptBalance(c, fundId(d), receiver.address)) ?? 0;
+    if (bal > 0) {
+      const r = await d.ledger.submit(receiver, { TransactionType: "Payment", Account: receiver.address, Destination: issuer.address, Amount: mpt(fundId(d), bal) }, "未配分の基金分MPTの返却");
+      returned = { amount: bal, transaction: txLink(r.hash) };
+    }
+  }
+  return { fundClosed, cityClosed, clawbacks: done, transactions: sent.map((s) => txLink(s.hash)), fundReturned: returned };
+}
+
+// ---------- 市民の状態（受益者アプリ・市町村の画面の個人のページ） ----------
+
+export async function citizenStatus(d: Deps, cid: string) {
+  const address = d.ledger.address(citizenKey(d, cid));
+  const [reg] = await d.db.query<{ shelter_id: string; loc_expiration: number }>("SELECT shelter_id, loc_expiration FROM citizens WHERE id = ?", [cid]);
+  const escrows = await d.db.query<EscrowRow & { day: number; hash: string | null }>("SELECT * FROM escrows WHERE citizen_id = ? ORDER BY day", [cid]);
+  const balance = (await mptBalance(await d.ledger.client(), cityId(d), address)) ?? null;
+  return {
+    citizenId: cid,
+    address,
+    shelterId: reg?.shelter_id ?? null,
+    locationExpiresAt: reg ? fromRippleTime(Number(reg.loc_expiration)).toISOString() : null,
+    cityBalance: balance,
+    escrows: escrows.map((e) => ({
+      day: e.day, amount: Number(e.amount), state: e.state,
+      finishAfter: fromRippleTime(Number(e.finish_after)).toISOString(), cancelAfter: fromRippleTime(Number(e.cancel_after)).toISOString(),
+      transaction: txLink(e.hash ?? undefined),
+    })),
+    requests: (await d.db.query<{ id: string; items: string; state: string; created_at: string }>("SELECT * FROM requests WHERE citizen_id = ? ORDER BY created_at", [cid])).map((r) => ({
+      id: r.id, items: json<Items>(r.items), state: r.state, createdAt: r.created_at,
+    })),
+  };
+}

@@ -1,0 +1,152 @@
+{
+  "script": "03-check",
+  "network": "wss://s.altnet.rippletest.net:51233",
+  "ranAt": "2026-12-03T01:29:39.992Z",
+  "accounts": {
+    "P": "rshjk775K9mgkajKLJK6meKJFVTGCbrtSK",
+    "MR": "r4NoKCigjNW1N5yH8WzDqZzE1qFKi1Cwn3"
+  },
+  "rows": [
+    {
+      "id": "T0-2",
+      "title": "リザーブ",
+      "expect": "記録",
+      "result": "reserve_base 1 XRP ／ reserve_inc 0.2 XRP ／ rippled 3.5.0-rc6",
+      "verdict": "ℹ️"
+    },
+    {
+      "id": "R-1",
+      "title": "L の RLUSD 残高（開始時）",
+      "expect": "記録",
+      "result": "29",
+      "verdict": "ℹ️"
+    },
+    {
+      "id": "R-1",
+      "title": "県のトラストライン",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "2325B379FB3B4ED11A625B7FE09960B9A0BBF76B12F558BD54FAD3CCB7496C39",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/2325B379FB3B4ED11A625B7FE09960B9A0BBF76B12F558BD54FAD3CCB7496C39"
+    },
+    {
+      "id": "R-1",
+      "title": "受け取り用のトラストライン",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "F1C1C1FC94D2119CF0751B2D943EFED2970664C51C7A714549612C89001C6361",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/F1C1C1FC94D2119CF0751B2D943EFED2970664C51C7A714549612C89001C6361"
+    },
+    {
+      "id": "R-1",
+      "title": "L → 県に 1 RLUSD",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "F5C595EA8AF53DF79222A343D76DF9E49DFE5B32540ABE04B456118A332E3C13",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/F5C595EA8AF53DF79222A343D76DF9E49DFE5B32540ABE04B456118A332E3C13"
+    },
+    {
+      "id": "R-2",
+      "title": "RLUSD の Check を作れる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "75A045C549C45B4BEA6A319952CA4893D8BBE15DCBBE74ED14B3D22123DD9132",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/75A045C549C45B4BEA6A319952CA4893D8BBE15DCBBE74ED14B3D22123DD9132"
+    },
+    {
+      "id": "R-2",
+      "title": "作っても県の残高は減らない",
+      "expect": "—",
+      "result": "県の残高 1",
+      "verdict": "✅"
+    },
+    {
+      "id": "R-6",
+      "title": "期限前の Check を第三者が消せない",
+      "expect": "拒否（tecNO_PERMISSION）",
+      "result": "tecNO_PERMISSION",
+      "hash": "271CE56626C32C4FAAAEBADB08F46498C55B34B9106C72D0230E9F2B0DFC5FFE",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/271CE56626C32C4FAAAEBADB08F46498C55B34B9106C72D0230E9F2B0DFC5FFE"
+    },
+    {
+      "id": "R-3",
+      "title": "一部（0.2）だけ換金できる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "08573E5D645417D9DF3E16308932C3F8A487BC18FEF23E28661920E0C5ECF7AB",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/08573E5D645417D9DF3E16308932C3F8A487BC18FEF23E28661920E0C5ECF7AB"
+    },
+    {
+      "id": "R-3",
+      "title": "換金すると Check は消える",
+      "expect": "—",
+      "result": "Check なし",
+      "verdict": "✅"
+    },
+    {
+      "id": "R-3",
+      "title": "残り（0.8）は県に残る",
+      "expect": "—",
+      "result": "県の残高 0.8",
+      "verdict": "✅"
+    },
+    {
+      "id": "R-4",
+      "title": "期限切れの Check は換金できない",
+      "expect": "拒否（tecEXPIRED）",
+      "result": "tecEXPIRED",
+      "hash": "E9DD422AA50B6DA7EE648C86794E082379ECFDF722D6A3FDF3CD557E9002A39A",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/E9DD422AA50B6DA7EE648C86794E082379ECFDF722D6A3FDF3CD557E9002A39A"
+    },
+    {
+      "id": "R-5",
+      "title": "期限切れの Check を第三者（L）が消せる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "D9351EB319F8D3941F69EE67F28AEBB3BB348FC231E2710E8E20072D108088F1",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/D9351EB319F8D3941F69EE67F28AEBB3BB348FC231E2710E8E20072D108088F1"
+    },
+    {
+      "id": "R-7",
+      "title": "RLUSD をエスクローに入れられる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "47E3D62183E337F6F6E1FF72838463F1A5F0B75AD3DC2671C20B6FCAC0BD45CA",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/47E3D62183E337F6F6E1FF72838463F1A5F0B75AD3DC2671C20B6FCAC0BD45CA"
+    },
+    {
+      "id": "R-7",
+      "title": "RLUSD のエスクローを完了できる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "0C445C71DDBF015523091562B3B0CF05414924A1E0C45B8166D788AFC0694AD9",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/0C445C71DDBF015523091562B3B0CF05414924A1E0C45B8166D788AFC0694AD9"
+    },
+    {
+      "id": "R-7",
+      "title": "RLUSD のエスクローを取り消せる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "E9E11A433A8BF4C3CFC91A9495C02F65977D8AA5FAD0EB24D2246AB1C6E2B6D6",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/E9E11A433A8BF4C3CFC91A9495C02F65977D8AA5FAD0EB24D2246AB1C6E2B6D6"
+    },
+    {
+      "id": "R-7",
+      "title": "取り消すと県に戻る",
+      "expect": "—",
+      "result": "0.6 → 0.7",
+      "verdict": "✅"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "script": "08-read",
+  "network": "wss://s.altnet.rippletest.net:51233",
+  "ranAt": "2026-12-02T07:02:33.934Z",
+  "accounts": {
+    "P": "rH3s9eH6s4qAH7RpGN34oZaNLmVKy64ziz",
+    "MR": "rfY4sg6LkFjHcwkH5u7GKukpgc6V2jVsEd",
+    "MB": "rfqyySFGQ6rXSVR6Go3Jnep3ArBeLrprUf",
+    "C1": "rU5oEp3wY72c7NVqLLYK4fWSKoVeqf6262"
+  },
+  "rows": [
+    {
+      "id": "T0-2",
+      "title": "リザーブ",
+      "expect": "記録",
+      "result": "reserve_base 1 XRP ／ reserve_inc 0.2 XRP ／ rippled 3.5.0-rc6",
+      "verdict": "ℹ️"
+    },
+    {
+      "id": "V-1",
+      "title": "Check：配分 1.5・換金 0.4・失効 0.5 を履歴から組み立てられる",
+      "expect": "—",
+      "result": "配分 1.5 ／ 換金 0.4 ／ 失効 0.5（XRP）",
+      "verdict": "✅"
+    },
+    {
+      "id": "V-1",
+      "title": "エスクロー：作成者の履歴だけで完了 0.3・取消 0.2 を組み立てられる（第三者が送った完了・取消も載る）",
+      "expect": "—",
+      "result": "0.3 完了 ／ 0.2 取消",
+      "verdict": "✅"
+    },
+    {
+      "id": "V-3",
+      "title": "送信から検証済みの台帳に入るまで",
+      "expect": "記録",
+      "result": "2.7 秒",
+      "verdict": "ℹ️"
+    },
+    {
+      "id": "V-2",
+      "title": "2 秒ごとに 10 秒間 account_tx を読んで制限に当たらない",
+      "expect": "—",
+      "result": "成功 5 回 ／ エラー 0 回",
+      "verdict": "✅"
+    }
+  ]
+}
