@@ -44,6 +44,7 @@ export function createApp(db: Database, ledger?: Ledger) {
   app.post("/shelters/:sid/receptions", async (c) => c.json(await svc.receive(deps(), c.req.param("sid"), await c.req.json())));
   // ④ 希望用品の申告（受益者アプリか代表者。台帳には書かない）
   app.post("/shelters/:sid/requests", async (c) => c.json(await svc.submitRequest(deps(), c.req.param("sid"), await c.req.json())));
+  app.delete("/shelters/:sid/requests/:cid", async (c) => c.json(await svc.cancelRequest(deps(), c.req.param("sid"), c.req.param("cid"))));
   app.get("/shelters/:sid/requests", async (c) => c.json(await svc.listRequests(deps(), c.req.param("sid"))));
   // ⑥ 19:00 の発注（給付エスクローの完了と、事業者への割り振り）
   app.post("/shelters/:sid/orders", async (c) => c.json(await svc.placeOrder(deps(), c.req.param("sid"))));
@@ -68,6 +69,14 @@ export function createApp(db: Database, ledger?: Ledger) {
 
   // 市民の状態（給付エスクロー、残高、申告）
   app.get("/citizens/:cid", async (c) => c.json(await svc.citizenStatus(deps(), c.req.param("cid"))));
+
+  // 画面用の読み取り（codes/frontend）
+  app.get("/world", (c) => c.json(svc.worldInfo(deps())));
+  app.post("/shelters/:sid/distributions", async (c) => c.json(await svc.setDistribution(deps(), c.req.param("sid"), await c.req.json())));
+  app.get("/shelters/:sid/overview", async (c) => c.json(await svc.shelterOverview(deps(), c.req.param("sid"))));
+  app.get("/suppliers/:wid/redemptions", async (c) => c.json(await svc.listRedemptions(deps(), c.req.param("wid"))));
+  app.get("/municipality/overview", async (c) => c.json(await svc.municipalityOverview(deps())));
+  app.get("/citizens/:cid/view", async (c) => c.json(await svc.citizenView(deps(), c.req.param("cid"))));
 
   return app;
 }

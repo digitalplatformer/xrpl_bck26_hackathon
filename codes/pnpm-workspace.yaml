@@ -1,6 +1,7 @@
 packages:
   - api
   - ui
+  - frontend
   - packages/*
   - apps/*
   - setup

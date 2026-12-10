@@ -27,10 +27,28 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS scores (district TEXT NOT NULL, from_at TEXT NOT NULL, score REAL NOT NULL)`,
   // IDブリッジ：PPID ごとに1つのアドレス（07）
   `CREATE TABLE IF NOT EXISTS id_links (ppid TEXT PRIMARY KEY, address TEXT NOT NULL UNIQUE, hash TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  // 避難所が在所者に物資を渡した記録（台帳には書かない）
+  `CREATE TABLE IF NOT EXISTS distributions (order_id TEXT NOT NULL, citizen_id TEXT NOT NULL, shelter_id TEXT NOT NULL, given_at TEXT NOT NULL)`,
+];
+
+/** 後から足した列。すでにあるデータベースには ALTER TABLE で足す（列があれば失敗するので無視する） */
+const COLUMNS = [
+  // 給付エスクローを完了・取り消した取引（sendMany の Batch のハッシュ）
+  "ALTER TABLE escrows ADD COLUMN finish_hash TEXT",
+  "ALTER TABLE escrows ADD COLUMN cancel_hash TEXT",
+  // 届いた分の集金の取引（JSON の配列）
+  "ALTER TABLE deliveries ADD COLUMN collect_hashes TEXT",
 ];
 
 export async function migrate(db: Database): Promise<void> {
   for (const sql of TABLES) await db.query(sql);
+  for (const sql of COLUMNS) {
+    try {
+      await db.query(sql);
+    } catch {
+      // すでに列がある
+    }
+  }
 }
 
 /** 接頭辞と通し番号の ID（R-0001 など） */
