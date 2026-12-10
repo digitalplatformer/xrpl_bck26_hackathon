@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>市町村 ｜ A市の災害給付</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block">
+<link rel="stylesheet" href="/shared/funding-colors.css">
+<link rel="stylesheet" href="/shared/demo-bar.css">
+<link rel="stylesheet" href="/css/shelter.css">
+<link rel="stylesheet" href="/css/municipality.css">
+<link rel="stylesheet" href="/css/party-app.css">
+</head>
+<body>
+<aside class="demo" id="demo-bar" data-app="municipality"></aside>
+<div class="app">
+  <aside class="side">
+    <div class="place"><b>A市 災害支援担当</b><span id="now"></span></div>
+    <nav class="nav" aria-label="市町村の業務"><button id="menu-toggle" type="button" aria-controls="menu" aria-expanded="false">メニュー</button><ul id="menu"></ul></nav>
+  </aside>
+  <main class="main" id="content"></main>
+</div>
+<script type="module" src="/src/appbar.js"></script>
+<script type="module" src="/src/municipality.js"></script>
+</body>
+</html>

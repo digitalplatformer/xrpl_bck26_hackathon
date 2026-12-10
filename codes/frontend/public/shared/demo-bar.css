@@ -1,0 +1,156 @@
+/* 台帳の記録の等幅書体（JetBrains Mono・OFL。XRPSCAN と同じ）。@import はファイルの先頭に置く必要がある */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap');
+/* デモ用の操作（上の帯）。受益者アプリと職員のダッシュボードで共通の部品。
+   配色はアプリのプライマリから独立させ、余白と文字サイズは共通トークンを使う。
+   帯は上にたため、たたんだら右上の小さなボタンで開く（2026-12-03・12-04 ユーザー指示） */
+/* 準拠スキル：spacing-system（余白トークン）・check-contrast（3:1 以上）・remove-ai-look
+   デモ用の色＝「本物の画面にはないもの」だけを示す。アプリのどのトークンも借りない。
+   各アプリの背景は薄い寒色の灰色（#F4F6FA など）、カードは白。灰色の面はどの背景とも 1.0〜1.2:1 で境界にならず、
+   白はアプリのカードと区別できない。どの明るい画面の上でも区別できる濃い面にする（2026-12-07 ユーザー指摘「グレーの上にグレーの囲み」）
+   背景 #F4F6FA との比 13.99:1、本文 #FFF 15.1:1、補足 #A3A3A3 6.0:1、枠 #8A8A8A 4.4:1、行の罫線 #757575 3:1 以上 */
+:root{
+  --demo-surface:#262626;
+  --demo-radius:8px;            /* 帯の中のボタンの角丸（2026-12-07 レビュー：直書きをまとめる） */
+  --demo-text-measure:300px;    /* 帯の説明の行の長さ */
+  --demo-icon-sm:16px;          /* 場面の番号の丸の中の記号 */
+  --demo-ink:#FFFFFF;
+  --demo-muted:#A3A3A3;
+  --demo-outline:#8A8A8A;
+  --demo-rule:#757575;
+  --demo-hover:rgba(255,255,255,.12);
+  --demo-selected:#FFFFFF;      /* 選んでいるもの（場面・見る画面・言語）は白い面で示す。3つで同じ見た目 */
+  --demo-selected-ink:#262626;
+  /* デモの見せ方の倍率（デモで文字を大きくして見やすくする）。
+     文字だけを上げると余白・行高・表の幅との関係が崩れるので、画面全体を同じ倍率で大きくする。
+     1.25 は type-scale の隣の段（16→20）と同じ比。数字を変えれば3画面すべてが追従する */
+  --demo-zoom:1.25;
+}
+/* 大きくした後の幅が 1024px（各画面を確かめた最も狭いデスクトップ幅）を下回らないときだけ大きくする。スマホ幅では今のまま */
+/* 倍率をかけると vh も同じ倍率で大きく見え、画面の高さからはみ出す。高さを画面に合わせる指定は --demo-vh（1dvh を倍率で割った値）で書く */
+:root{--demo-vh:1dvh}
+/* デモ用の操作（上の帯・たたんだときのボタン・避難者アプリの場面の一覧）は倍率を打ち消して元の大きさに戻す（2026-12-07 ユーザー指示「デモ用操作のナビゲーションはそんなに大きくしなくていい」）。
+   見せたいのは画面そのもので、デモの操作は発表者が使うものだから */
+@media (min-width:1280px){html{zoom:var(--demo-zoom)}:root{--demo-vh:calc(1dvh / var(--demo-zoom))}:is(.demo,.demo-show,[data-demo-nav]){zoom:calc(1 / var(--demo-zoom))}}
+.demo{display:flex;align-items:center;gap:var(--space-16) var(--space-24);flex-wrap:wrap;padding:var(--space-16) var(--space-24);color:var(--demo-ink);background:var(--demo-surface);font-size:var(--dns-14);line-height:var(--lh-dns)}
+.demo[hidden]{display:none}
+.demo-text b{display:block;font-weight:700}
+.demo-text{max-width:var(--demo-text-measure)}
+.demo-text span{display:block;margin-top:var(--space-4);font-size:var(--xs);line-height:var(--lh-xs);color:var(--demo-muted)}
+.demo-scenes{display:flex;flex-wrap:wrap;gap:var(--space-8)}
+.demo-scenes button{display:flex;align-items:center;gap:var(--space-8);min-height:44px;padding:0 var(--space-16);border:1px solid var(--demo-outline);border-radius:var(--demo-radius);background:none;font:inherit;font-size:var(--dns-14);color:var(--demo-ink);cursor:pointer}
+.demo-scenes button:hover{background:var(--demo-hover)}
+.demo-scenes .no{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid var(--demo-outline);font-size:var(--xs);font-weight:700}
+.demo-scenes .no .ms{font-size:var(--demo-icon-sm)}
+.demo-scenes .time{color:var(--demo-muted)}
+.demo-scenes button[aria-current="step"]{background:var(--demo-selected);border-color:var(--demo-selected);color:var(--demo-selected-ink);font-weight:700}
+.demo-scenes button[aria-current="step"] .no{background:var(--demo-selected-ink);border-color:var(--demo-selected-ink);color:var(--demo-selected)}
+.demo-scenes button[aria-current="step"] .time{color:var(--demo-selected-ink)}
+.demo-scenes li.done .no{background:var(--demo-ink);border-color:var(--demo-ink);color:var(--demo-surface)}
+.demo-scenes button:disabled{border-color:var(--demo-rule);color:var(--demo-muted);cursor:not-allowed}
+.demo-sub{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-16);margin-left:auto}
+.demo-note{font-size:var(--xs);line-height:var(--lh-xs);color:var(--demo-muted)}
+.demo a{color:var(--demo-ink);font-weight:700;text-underline-offset:3px}
+.demo .text-btn{min-height:44px;border:0;background:none;padding:0 var(--space-8);font:inherit;font-size:var(--dns-14);font-weight:700;color:var(--demo-ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.demo .icon-btn{width:44px;height:44px;border:0;border-radius:var(--demo-radius);background:none;display:flex;align-items:center;justify-content:center;color:var(--demo-muted);cursor:pointer}
+.demo .switch{display:flex;align-items:center;gap:var(--space-8);min-height:44px}
+.demo .switch input{width:20px;height:20px;accent-color:var(--demo-ink)}
+/* 1行目（全画面で共通。demo-bar.js が差し込む）：「デモ用の操作」・見る画面・たたむボタン */
+.demo-top{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-8) var(--space-24)}
+.demo-name{font-weight:700;white-space:nowrap}
+.demo-top .icon-btn{margin-left:auto}
+.demo-apps{display:flex;flex-wrap:wrap;gap:var(--space-4)}
+.demo-apps a{display:flex;align-items:center;min-height:40px;padding:0 var(--space-12);border-radius:var(--demo-radius);color:var(--demo-ink);font-weight:400;text-decoration:none;white-space:nowrap}
+.demo-apps a:hover{background:var(--demo-hover)}
+.demo-apps a[aria-current="page"]{background:var(--demo-selected);color:var(--demo-selected-ink);font-weight:700}
+.demo-show{position:fixed;top:var(--space-8);right:var(--space-16);z-index:6;display:inline-flex;align-items:center;gap:var(--space-4);min-height:36px;padding:0 var(--space-12) 0 var(--space-8);
+  border:0;border-radius:var(--demo-radius);background:var(--demo-surface);font:inherit;font-size:var(--dns-14);font-weight:700;color:var(--demo-ink);cursor:pointer}
+.demo-show[hidden]{display:none}
+.demo-show::after{content:"";position:absolute;inset:-4px}
+.demo .ms,.demo-show .ms{flex:none;inline-size:1em;overflow:hidden}
+
+.demo :focus-visible,.demo-show:focus-visible{outline:2px solid var(--demo-ink);outline-offset:2px}
+/* 言語の切り替え：見る画面と同じ見た目の2択。選んでいる方を白い面と太字で示す */
+.demo-lang{display:flex;gap:var(--space-4);margin-left:auto}
+.demo-top .demo-lang + .icon-btn{margin-left:0}
+.demo-lang button{min-height:40px;padding:0 var(--space-12);border:0;border-radius:var(--demo-radius);background:none;font:inherit;font-size:var(--dns-14);color:var(--demo-ink);cursor:pointer;white-space:nowrap}
+.demo-lang button:hover{background:var(--demo-hover)}
+.demo-lang button[aria-pressed="true"]{background:var(--demo-selected);color:var(--demo-selected-ink);font-weight:700}
+
+/* ---------- 台帳の記録（「台帳の記録を表示する」をチェックしたときだけ出す） ----------
+   意味：台帳に載る内容＝ブロックエクスプローラーで誰でも見られるもの。デモ用の帯（操作）とは分け、
+   XRPL のエクスプローラー XRPSCAN のダークモードの配色・書体に合わせる（2026-12-07 ユーザー指示「エクスプローラーっぽい見た目に」）。
+   実測した値（xrpscan.com ダークモード）：背景 #11131C、本文 #E1E1EF、見出し #C2C6D9、アドレス・ハッシュ #B4C5FF（JetBrains Mono 12px）、罫線 #424656
+   コントラスト（check-contrast）：本文 14.3:1、アドレス 10.9:1、補足 #9095AA 6.2:1、面と背景 #F4F6FA 17.1:1。
+   罫線 #424656 は 2.0:1。行は表の行と同じ位置で区切られるので、罫線は補助（意図した例外） */
+:root{
+  --ledger-bg:#11131C;
+  --ledger-ink:#E1E1EF;
+  --ledger-head:#C2C6D9;
+  --ledger-radius:12px;       /* 台帳の囲みの角丸 */
+  --ledger-link:#B4C5FF;      /* ハッシュ（押すとエクスプローラーが開くリンク）だけに使う */
+  --ledger-muted:#9095AA;
+  --ledger-rule:#424656;
+  --ledger-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+/* 表がない所の箱。1行が1トランザクション：種類 ｜ 送る人 → 受け取る人（仮のアドレス） ｜ 中身・実際に送る人 ｜ 仮のトランザクションID
+   余白（spacing-system。親見出しの下＞子どうしの間）：面の内側 24 ＞ 台帳の見出し→最初のグループ 24 ＞ グループどうし 16 ＞
+   グループ名・台帳の見出し→最初の行 12 ＞ 行どうし 8（4＋罫線＋4） */
+.ledger{
+  display:none;container-type:inline-size;margin-top:var(--space-24);padding:var(--space-24);border-radius:var(--ledger-radius);
+  background:var(--ledger-bg);color:var(--ledger-ink);font-size:var(--xs);line-height:var(--lh-xs)
+}
+body.show-ledger .ledger{display:block}
+.ledger p{margin:0}
+.ledger-title{display:flex;flex-wrap:wrap;gap:var(--space-4) var(--space-12);align-items:baseline;font-weight:700}
+.ledger-title span{font-weight:400;color:var(--ledger-head)}
+.tx-group{margin-top:var(--space-16) !important;font-weight:700;color:var(--ledger-head)}
+.ledger-title + .tx-group{margin-top:var(--space-24) !important}
+.tx-list{list-style:none;margin:var(--space-12) 0 0;padding:0}
+.tx-list li{display:grid;grid-template-columns:minmax(9em,auto) minmax(0,1fr) minmax(0,auto) auto;gap:var(--space-4) var(--space-12);align-items:baseline;padding:var(--space-4) 0}
+.tx-list li:first-child{padding-top:0}
+.tx-list li:last-child{padding-bottom:0}
+.tx-list li + li{border-top:1px solid var(--ledger-rule)}
+.ledger code,.tx-cell code{font-family:inherit;font-weight:700;letter-spacing:0;color:var(--ledger-ink)}
+.tx-route{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-4) var(--space-8)}
+.tx-acct{color:var(--ledger-ink)}   /* 押せないので、押せるハッシュのリンク色と分ける（§8。2026-12-07 レビュー） */
+.tx-acct small,.tx-id,.tx-hash{display:block;font-family:var(--ledger-mono);letter-spacing:0;color:var(--ledger-muted)}
+.tx-id,.tx-hash{color:var(--ledger-link)}
+/* ハッシュはエクスプローラーへの外部リンク（新しいタブ）。下線は触れたときだけ（エクスプローラーと同じ） */
+/* 各アプリのリンク色（市町村の #content a など、ID つきの指定）より優先させるため !important */
+a.tx-id,a.tx-hash{color:var(--ledger-link) !important;display:inline-flex;align-items:center;gap:var(--space-4);text-decoration:none;white-space:nowrap}
+a.tx-id:hover,a.tx-hash:hover{text-decoration:underline}
+a.tx-id:focus-visible,a.tx-hash:focus-visible{outline:2px solid var(--ledger-link);outline-offset:2px;border-radius:2px}
+.tx-ext{flex:none}
+/* 見出しの下の注記：ハッシュがデモの取引そのものではないこと */
+.ledger-note{display:block;font-size:var(--xs);line-height:var(--lh-xs);font-weight:400;color:var(--ledger-muted);white-space:normal}
+.ledger-title + .ledger-note{margin-top:var(--space-4) !important}
+.ledger-note + .tx-group{margin-top:var(--space-24) !important}
+.tx-what small{display:block;color:var(--ledger-muted)}
+.tx-arrow{color:var(--ledger-head)}
+.tx-what{text-align:right;font-variant-numeric:tabular-nums}
+.tx-what,.tx-what *:not(small){font-family:var(--ledger-mono)}
+/* 狭い幅（スマホの中など）：種類 → 送る人と受け取る人 → 中身 の順に縦に並べ、左で揃える */
+@container (max-width:560px){
+  .tx-list li{grid-template-columns:minmax(0,1fr)}
+  .tx-what{text-align:left}
+  .tx-id{display:none}
+}
+/* 置かれた場所のリストの指定（例：避難所の .delivery li の文字色・大きさ）を受けない */
+.ledger .tx-list li,.tx-cell li{color:var(--ledger-ink);font-size:inherit;line-height:inherit}
+
+/* 既存の表の右端に足す「台帳の記録」の列。列ごと台帳の面にする。各アプリの表のセルの指定（#content td など）より優先させるため !important */
+.lg{display:none}
+body.show-ledger .lg{display:table-cell}
+body.show-ledger :is(th,td).lg{background:var(--ledger-bg) !important;color:var(--ledger-ink) !important;border-color:var(--ledger-rule) !important;vertical-align:top;font-size:var(--xs);line-height:var(--lh-xs);text-align:left}
+body.show-ledger th.lg{color:var(--ledger-head) !important;font-weight:500}
+.tx-cell{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-12)}
+.tx-cell li{display:grid;gap:var(--space-4)}
+.tx-cell-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-12)}
+.tx-cell-route{display:flex;flex-wrap:nowrap;gap:var(--space-4) var(--space-8);color:var(--ledger-ink)}
+.tx-cell-route .tx-arrow{color:var(--ledger-head)}
+.tx-cell small:not(.tx-hash){display:block;color:var(--ledger-muted);font-size:inherit}
+.tx-cell .tx-hash{display:inline;font-size:inherit}
+/* 種類・ハッシュ・「送る人 → 受け取る人」は折り返さない。補足（実際に送る人など）は列の幅で折り返す。収まらない幅では表の枠の中で横にスクロールする */
+.tx-cell code,.tx-cell-head,.tx-cell-route{white-space:nowrap}
+/* 台帳の列を足した表は、セルの左右の余白を一段詰める（spacing-system：24 → 16） */
+body.show-ledger table:has(.lg) :is(th,td){padding-inline:var(--space-16) !important}

@@ -1,0 +1,10 @@
+/* 市町村・事業者・寄付者の画面で、デザインの CSS に足したもの（API とつないだ版だけで使う） */
+/* 地図：被害スコアのない地区（避難所のない地区）は色を付けない */
+.map-canvas .d-unknown{fill:var(--white);fill-opacity:.25}
+/* 操作の結果の一言 */
+#content .action-result{margin-block-start:var(--space-16);color:var(--text-main);font-weight:700}
+/* 事業者の切り替え（デザインではデモ帯の中。ここでは左の欄に置く） */
+.side .vendor-switch{margin-block-start:var(--space-16)}
+/* 換金の申請の表：列が多いので、セルの左右の余白を詰める */
+#content .cash-table :is(th,td){padding-inline:var(--space-12)}
+#content span.nw{white-space:nowrap}

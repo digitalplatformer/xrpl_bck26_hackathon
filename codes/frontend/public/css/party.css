@@ -1,0 +1,76 @@
+/* 寄付者・事業者の画面で共通の部品。土台は避難所（shelter/style.css）と市町村（municipality/style.css）。
+   色は各画面の style.css で --primary・--primary-container・--canvas だけを変える */
+
+/* デモ帯の2行目：見る事業者の切り替え（言語の切り替えと同じ見た目の2択） */
+.demo-switch{display:flex;align-items:center;gap:var(--space-4)}
+.demo-switch-label{margin-inline-end:var(--space-8);color:var(--demo-muted)}
+.demo-switch button{min-height:40px;padding:0 var(--space-12);border:1px solid var(--demo-outline);border-radius:var(--demo-radius);background:none;font:inherit;font-size:var(--dns-14);color:var(--demo-ink);cursor:pointer;white-space:nowrap}
+.demo-switch button:hover{background:var(--demo-hover)}
+.demo-switch button[aria-pressed="true"]{background:var(--demo-selected);border-color:var(--demo-selected);color:var(--demo-selected-ink);font-weight:700}
+
+.nav button .ms{font-size:20px}
+.place > span{max-inline-size:16em}
+
+/* ---------- 事業者：事業所ID ---------- */
+.id-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-48);align-items:center;inline-size:min(100%,44rem)}
+.id-main{display:grid;gap:var(--space-8);padding-inline-end:var(--space-48);border-inline-end:1px solid var(--gray-100)}
+.id-label{font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.id-main strong{font-size:40px;line-height:1.1;font-weight:700;color:var(--primary);letter-spacing:.02em}
+.id-card .kv dd{display:flex;align-items:center;gap:var(--space-8);justify-content:flex-end;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:var(--space-4);padding:2px var(--space-8);border-radius:999px;background:var(--primary-container);color:var(--primary);font-size:var(--xs);font-weight:700}
+.badge .ms{font-size:16px}
+#content code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
+
+/* ---------- 寄付者：寄付する ---------- */
+.give-grid{display:grid;grid-template-columns:minmax(0,1fr) 14rem;max-inline-size:60rem;gap:var(--space-32);align-items:start}
+.give-card{display:grid;gap:var(--space-32)}
+.give-side{display:grid;gap:var(--space-16)}
+#content .give-side .facts{grid-template-columns:1fr}
+#content .give-form{display:grid;gap:var(--space-24);inline-size:100%;margin:0}
+#content .give-form .field label{display:block}
+.amount-row{display:flex;align-items:center;gap:var(--space-12)}
+#content .amount-row input{inline-size:12rem;min-height:56px;padding:0 var(--space-16);border:1px solid var(--gray-600);border-radius:var(--radius-8);background:var(--white);font-family:var(--font-num);font-size:var(--std-24);font-weight:700;text-align:right}
+.amount-row .unit{font-size:var(--dns-16);color:var(--gray-600)}
+.chips{display:flex;gap:var(--space-8);margin-top:var(--space-12)}
+.chip{min-height:40px;min-width:64px;padding:0 var(--space-16);border:1px solid var(--gray-600);border-radius:999px;background:var(--white);font-family:var(--font-num);font-size:var(--oln-14)}
+.chip[aria-pressed="true"]{background:var(--primary-container);border-color:var(--primary);color:var(--primary);font-weight:700}
+#content .give-form .sum-line{margin:0;padding-block-start:var(--space-16);border-top:1px solid var(--gray-100);font-size:var(--dns-16)}
+#content .give-form .sum-line b{font-size:var(--std-20)}
+#content .give-form .pill,#content .give-actions .pill{margin:0}
+.give-actions{display:flex;flex-wrap:wrap;gap:var(--space-12)}
+#content a.pill{color:var(--on-primary);text-decoration:none}
+#content a.pill.outline{color:var(--primary)}
+.give-closed{display:flex;gap:var(--space-12);align-items:center;padding:var(--space-16);border-radius:var(--radius-8);background:var(--gray-50);font-weight:700}
+.give-closed .ms{color:var(--gray-600)}
+.sign-steps{display:flex;flex-wrap:wrap;gap:var(--space-8) var(--space-24)}
+.sign-steps li{display:flex;align-items:center;gap:var(--space-4);font-size:var(--dns-14);color:var(--gray-700)}
+.sign-steps .ms{font-size:18px;color:var(--success)}
+.give-card .ledger{margin:0}
+
+/* ---------- 寄付者：寄付の行き先（上から下へ、寄付 → 配分 → 使い道） ---------- */
+.trace{display:grid;gap:0;max-inline-size:100%}
+.trace > li{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:var(--space-24);position:relative;padding-block-end:var(--space-48)}
+.trace > li:last-child{padding-block-end:0}
+.trace > li:not(:last-child)::before{content:"";position:absolute;inset-block:44px 4px;inset-inline-start:19px;inline-size:2px;background:var(--primary-container)}
+.trace-no{display:flex;align-items:center;justify-content:center;inline-size:40px;block-size:40px;border-radius:50%;background:var(--primary);color:var(--on-primary);font-weight:700}
+.trace-body{display:grid;justify-items:start;gap:var(--space-16);min-inline-size:0}
+.trace-body > *{max-inline-size:100%}
+.trace-body h3{font-size:var(--std-20);line-height:40px;font-weight:700}
+.trace-lead{margin-top:calc(-1 * var(--space-8));font-size:var(--dns-16);line-height:var(--lh-std-16);color:var(--gray-700);max-inline-size:44em}
+#content .trace-sum{margin:0;gap:var(--space-16);justify-content:flex-start}
+#content table tbody b{font-weight:700}
+
+@media(max-width:760px){
+  .id-card{grid-template-columns:1fr;gap:var(--space-24)}
+  .id-main{padding:0 0 var(--space-24);border-inline-end:0;border-block-end:1px solid var(--gray-100)}
+  .give-grid{grid-template-columns:1fr}
+  .trace > li{grid-template-columns:32px minmax(0,1fr);column-gap:var(--space-16)}
+  .trace-no{inline-size:32px;block-size:32px}
+  .trace > li:not(:last-child)::before{inset-inline-start:15px;inset-block-start:36px}
+  .trace-body h3{line-height:32px}
+}
+
+/* 表の値はどれも短いので折り返さない（市町村の #content td{white-space:normal} を戻す）。狭いときは表の中を横にスクロールする */
+#content td,.kv dt{white-space:nowrap}
+.kv dt{padding-inline-end:var(--space-24)}
+.give-card .kv dd{white-space:nowrap}

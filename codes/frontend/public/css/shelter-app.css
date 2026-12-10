@@ -1,0 +1,14 @@
+/* 避難所の画面で、デザインの CSS（shelter.css）に足りない分だけ */
+/* 選べない選択肢（身分証なし：API にないので選べない形で残す） */
+.choice.is-off{opacity:.55;cursor:not-allowed}
+/* 受付を探せなかったとき */
+#r-find-error{margin-top:var(--block-gap)}
+/* 受付の結果（受付にかかった時間） */
+#r-done b.num{display:inline;font-size:var(--std-20)}
+#r-id-ledger .ledger,#r-ledger .ledger{margin-top:var(--space-24)}
+/* 在所者の詳細：支援金（日ごと）と希望用品の記録の表 */
+.escrows td,.req-hist td{white-space:nowrap}
+.escrows small,.roster td small.muted{font-size:var(--dns-14)}
+/* 希望用品：購入の台帳の記録 */
+#order-ledger .ledger{margin-top:var(--space-24)}
+.delivery .ledger{margin-top:var(--space-24)}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A市の災害給付（デモ）</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block">
+<link rel="stylesheet" href="/shared/demo-bar.css">
+<link rel="stylesheet" href="/css/shelter.css">
+</head>
+<body>
+<aside class="demo" id="demo-bar" data-app=""></aside>
+<div class="app">
+  <aside class="side"><div class="place"><b>A市の災害給付</b><span>デモの入口</span></div></aside>
+  <main class="main">
+    <header class="page-head"><div><h1>見る画面を選んでください</h1></div></header>
+    <section class="section">
+      <ul class="card todo" id="links"></ul>
+      <p class="note" id="health"></p>
+    </section>
+  </main>
+</div>
+<script type="module">
+  import "/src/appbar.js";
+  import { api } from "/src/api.js";
+  const pages = [
+    ["寄付者", "/donor/", "寄付の使い道を見る"],
+    ["市町村", "/municipality/", "財源・配分・換金・回収を見る"],
+    ["避難所", "/shelter/", "受付・希望用品の集計・発注・受け取り"],
+    ["受益者アプリ", "/beneficiary/?cid=C01", "スマホで希望用品を伝える（?cid=C01〜C06）"],
+    ["事業者", "/supplier/", "納品と換金"],
+  ];
+  document.getElementById("links").innerHTML = pages.map(([t, href, sub]) => `<li><div class="what"><b>${t}</b><span>${sub}</span></div><a class="pill outline small" href="${href}">開く</a></li>`).join("");
+  api.get("/world").then((w) => (document.getElementById("health").textContent = `API につながっています（台帳：${w.network}）`)).catch((e) => (document.getElementById("health").textContent = `API につながりません：${e.message}`));
+</script>
+</body>
+</html>
