@@ -1,0 +1,83 @@
+{
+  "script": "07-oracle",
+  "network": "wss://s.altnet.rippletest.net:51233",
+  "ranAt": "2026-12-02T06:29:25.975Z",
+  "accounts": {
+    "OR": "rKYJRqEEmSFtyQS73Zmy2jkyhgFnQq5doA"
+  },
+  "rows": [
+    {
+      "id": "T0-2",
+      "title": "リザーブ",
+      "expect": "記録",
+      "result": "reserve_base 1 XRP ／ reserve_inc 0.2 XRP ／ rippled 3.5.0-rc6",
+      "verdict": "ℹ️"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment PriceOracle が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "O-1",
+      "title": "地区コードを BaseAsset にしてスコアを書ける",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "362078443994F697F475D8AC38FFDD2092B8F9D0826FF01AD93C6C979F5050C0",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/362078443994F697F475D8AC38FFDD2092B8F9D0826FF01AD93C6C979F5050C0"
+    },
+    {
+      "id": "O-2",
+      "title": "10件は通る",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "F4802D6A4344716598C25748824424D5E016C351D73862E5CC5083628247DFD6",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/F4802D6A4344716598C25748824424D5E016C351D73862E5CC5083628247DFD6"
+    },
+    {
+      "id": "O-2",
+      "title": "11件は拒否",
+      "expect": "拒否",
+      "result": "temARRAY_TOO_LARGE",
+      "hash": "CD49E720F2B7D285BB369FFC0FF08DC494C8EF728DA82B6DA5DDBBDA8A7BFB75",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/CD49E720F2B7D285BB369FFC0FF08DC494C8EF728DA82B6DA5DDBBDA8A7BFB75"
+    },
+    {
+      "id": "O-3",
+      "title": "LastUpdateTime が台帳の時刻より 400 秒前なら拒否",
+      "expect": "拒否",
+      "result": "tecINVALID_UPDATE_TIME",
+      "hash": "B3CEF94C0D28D3C89BCA940FA44B2FCA18C6D6230E54A9C610DFB7C36F2D2271",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/B3CEF94C0D28D3C89BCA940FA44B2FCA18C6D6230E54A9C610DFB7C36F2D2271"
+    },
+    {
+      "id": "O-3",
+      "title": "LastUpdateTime が台帳の時刻より 400 秒後なら拒否",
+      "expect": "拒否",
+      "result": "tecINVALID_UPDATE_TIME",
+      "hash": "BD501BF9744ECC201C226C5FBD88499BC78F76E1489156CA10F887716BA00305",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/BD501BF9744ECC201C226C5FBD88499BC78F76E1489156CA10F887716BA00305"
+    },
+    {
+      "id": "O-4",
+      "title": "ledger_entry で書いたスコアと LastUpdateTime が読める",
+      "expect": "—",
+      "result": "{\"Z01\":82,\"Z02\":55,\"Z03\":18,\"Z04\":61} ／ LastUpdateTime 1796192931",
+      "verdict": "✅"
+    },
+    {
+      "id": "O-4",
+      "title": "get_aggregate_price（Z01/USD）",
+      "expect": "記録",
+      "result": "{\"mean\":\"82\",\"size\":1,\"standard_deviation\":\"0\"}",
+      "verdict": "ℹ️"
+    }
+  ]
+}

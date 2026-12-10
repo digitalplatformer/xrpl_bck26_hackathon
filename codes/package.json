@@ -1,0 +1,10 @@
+{
+  "name": "bck2026-codes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api:dev": "pnpm --filter @bck2026/api dev",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

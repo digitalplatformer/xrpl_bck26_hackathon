@@ -1,0 +1,229 @@
+{
+  "script": "06-batch",
+  "network": "wss://s.altnet.rippletest.net:51233",
+  "ranAt": "2026-12-03T01:35:44.336Z",
+  "accounts": {
+    "MI": "rKCYjTMj5W9zm5UncTsnUsWzLRuH1Ajihv",
+    "MB": "rUXqYVWx7eGcNRXaZKBcVt4XcnHkyGXFWQ",
+    "MR": "riTy1Dh8QFoQyfrX22RbuGCkRpuYWCmCr",
+    "MO": "rfvhiegL6j2yNXwAFUhDvbrGCaoS1GSjmM",
+    "RT": "rwacKL2eAkrCFMcDNeN85jZMX5twwHpFJv",
+    "SH": "rwgJ52rArVuFzthsii1QCVdKjJJM1Qtk1R",
+    "SU": "rPjqYvLmg99KCdsgvM62ZRmtz9Fw9vu2Dw",
+    "P": "rpKMC8vgfPDD71ERHSyoVsRANyGN2EaEG7",
+    "IB": "ravNE3nmo8qgX7FGqiDJ1Q1ngEBKWzjRD2",
+    "C1": "r4L8RAPxqr7nbD7n91xYS62739g3faQR5z",
+    "C2": "rLRwFCxzk1ARDQsPeidC7g8rk9FSC8BWeW"
+  },
+  "rows": [
+    {
+      "id": "T0-2",
+      "title": "リザーブ",
+      "expect": "記録",
+      "result": "reserve_base 1 XRP ／ reserve_inc 0.2 XRP ／ rippled 3.5.0-rc6",
+      "verdict": "ℹ️"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment BatchV1_1 が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment fixBatchV1_2 が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment PermissionDelegationV1_1 が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment MPTokensV1 が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment TokenEscrow が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment Credentials が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "B-1",
+      "title": "保有の申し込みと許可を1件で（共同署名 C1）",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "23D6B3A4EB3CC27C7B438C1551FEF10D24799F6DB1FFC6BB8B825C71150AA6E8",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/23D6B3A4EB3CC27C7B438C1551FEF10D24799F6DB1FFC6BB8B825C71150AA6E8"
+    },
+    {
+      "id": "B-1",
+      "title": "保有の申し込みと許可を1件で（共同署名 C1）：内側がすべて成功",
+      "expect": "—",
+      "result": "1.MPTokenAuthorize=tesSUCCESS 2.MPTokenAuthorize=tesSUCCESS",
+      "verdict": "✅"
+    },
+    {
+      "id": "B-2",
+      "title": "内側の許可を受付端末が委任で送る（外側 RT）",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "01CCB9F2B578E3E6FF0CB6DE725BEBD87B94C1298BD003E891F28D4D7B7A7F42",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/01CCB9F2B578E3E6FF0CB6DE725BEBD87B94C1298BD003E891F28D4D7B7A7F42"
+    },
+    {
+      "id": "B-2",
+      "title": "内側の許可を受付端末が委任で送る（外側 RT）：内側がすべて成功",
+      "expect": "—",
+      "result": "1.MPTokenAuthorize=tesSUCCESS 2.MPTokenAuthorize(委任)=tesSUCCESS",
+      "verdict": "✅"
+    },
+    {
+      "id": "B-3",
+      "title": "受付②：所在の発行・受諾×2・給付エスクロー×5（内側8件）",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "DFC9CB872CDF775CAE3159F0997918EDD69828577647D1964B9E3D43B307C4F7",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/DFC9CB872CDF775CAE3159F0997918EDD69828577647D1964B9E3D43B307C4F7"
+    },
+    {
+      "id": "B-3",
+      "title": "受付②：所在の発行・受諾×2・給付エスクロー×5（内側8件）：内側がすべて成功",
+      "expect": "—",
+      "result": "1.CredentialCreate(委任)=tesSUCCESS 2.CredentialAccept=tesSUCCESS 3.CredentialAccept=tesSUCCESS 4.EscrowCreate(委任)=tesSUCCESS 5.EscrowCreate(委任)=tesSUCCESS 6.EscrowCreate(委任)=tesSUCCESS 7.EscrowCreate(委任)=tesSUCCESS 8.EscrowCreate(委任)=tesSUCCESS",
+      "verdict": "✅"
+    },
+    {
+      "id": "B-9",
+      "title": "受付②の手数料（drops）",
+      "expect": "記録",
+      "result": "130",
+      "hash": "DFC9CB872CDF775CAE3159F0997918EDD69828577647D1964B9E3D43B307C4F7",
+      "verdict": "ℹ️",
+      "url": "https://testnet.xrpl.org/transactions/DFC9CB872CDF775CAE3159F0997918EDD69828577647D1964B9E3D43B307C4F7"
+    },
+    {
+      "id": "B-4",
+      "title": "内側9件は拒否",
+      "expect": "拒否",
+      "result": "invalidTransaction：Batch has too many inner transactions.",
+      "hash": "7D8A00C369EB3D628CA24D95774CEC68CD9EE4CABB8D89B21AED5301A83160F1",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/7D8A00C369EB3D628CA24D95774CEC68CD9EE4CABB8D89B21AED5301A83160F1"
+    },
+    {
+      "id": "B-5",
+      "title": "1件が必ず失敗する Batch の外側の結果",
+      "expect": "記録",
+      "result": "tesSUCCESS ／ 内側 未適用, 未適用",
+      "hash": "A551299BB2F2B0578FB34FB3886FF2C2AF8EC4C0FED771C7213DB600A7E662EB",
+      "verdict": "ℹ️",
+      "url": "https://testnet.xrpl.org/transactions/A551299BB2F2B0578FB34FB3886FF2C2AF8EC4C0FED771C7213DB600A7E662EB"
+    },
+    {
+      "id": "B-5",
+      "title": "何も残らない（C2 の Credential がない）",
+      "expect": "—",
+      "result": "なし",
+      "verdict": "✅"
+    },
+    {
+      "id": "B-6",
+      "title": "注文：完了した給付をそのまま代金として避難所へ",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "8B5D7913613AD05130E4FE05C280061F0EC4DE68A22C0ED477775C5A3C22E4A0",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/8B5D7913613AD05130E4FE05C280061F0EC4DE68A22C0ED477775C5A3C22E4A0"
+    },
+    {
+      "id": "B-6",
+      "title": "注文：完了した給付をそのまま代金として避難所へ：内側がすべて成功",
+      "expect": "—",
+      "result": "1.EscrowFinish=tesSUCCESS 2.Payment(委任)=tesSUCCESS 3.EscrowFinish=tesSUCCESS 4.Payment(委任)=tesSUCCESS",
+      "verdict": "✅"
+    },
+    {
+      "id": "B-6",
+      "title": "避難所に県分 50・市分 10 が入る",
+      "expect": "—",
+      "result": "県分 0→50 ／ 市分 0→10",
+      "verdict": "✅"
+    },
+    {
+      "id": "B-7",
+      "title": "交換：避難所 → 事業者に県分30・市分10、事業者 → 避難所に物資2（共同署名 SU）",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "184317B2021717047B89D7AFCC8002201BE455D1BAB3F6D7FA2162A0D97F4DD2",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/184317B2021717047B89D7AFCC8002201BE455D1BAB3F6D7FA2162A0D97F4DD2"
+    },
+    {
+      "id": "B-7",
+      "title": "交換：避難所 → 事業者に県分30・市分10、事業者 → 避難所に物資2（共同署名 SU）：内側がすべて成功",
+      "expect": "—",
+      "result": "1.Payment=tesSUCCESS 2.Payment=tesSUCCESS 3.Payment=tesSUCCESS",
+      "verdict": "✅"
+    },
+    {
+      "id": "B-7",
+      "title": "避難所に物資MPTが 2 入る",
+      "expect": "—",
+      "result": "2",
+      "verdict": "✅"
+    },
+    {
+      "id": "B-8",
+      "title": "換金：MPT返却・CheckCash・RLUSD支払いを1件で（共同署名 MR・MO）",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "6A2AFE2F14588D594BE96D6EBC9AEEA19D1F2CF58ED02AFA77F1EFE98FFA44DE",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/6A2AFE2F14588D594BE96D6EBC9AEEA19D1F2CF58ED02AFA77F1EFE98FFA44DE"
+    },
+    {
+      "id": "B-8",
+      "title": "換金：MPT返却・CheckCash・RLUSD支払いを1件で（共同署名 MR・MO）：内側がすべて成功",
+      "expect": "—",
+      "result": "1.Payment=tesSUCCESS 2.Payment=tesSUCCESS 3.CheckCash=tesSUCCESS 4.Payment=tesSUCCESS 5.Payment=tesSUCCESS",
+      "verdict": "✅"
+    },
+    {
+      "id": "B-9",
+      "title": "換金の手数料（drops）",
+      "expect": "記録",
+      "result": "104",
+      "hash": "6A2AFE2F14588D594BE96D6EBC9AEEA19D1F2CF58ED02AFA77F1EFE98FFA44DE",
+      "verdict": "ℹ️",
+      "url": "https://testnet.xrpl.org/transactions/6A2AFE2F14588D594BE96D6EBC9AEEA19D1F2CF58ED02AFA77F1EFE98FFA44DE"
+    },
+    {
+      "id": "B-8",
+      "title": "事業者が RLUSD 0.48 を受け取る",
+      "expect": "—",
+      "result": "0.48",
+      "verdict": "✅"
+    }
+  ]
+}

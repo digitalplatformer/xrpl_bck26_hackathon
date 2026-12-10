@@ -1,0 +1,10 @@
+packages:
+  - api
+  - ui
+  - packages/*
+  - apps/*
+  - setup
+  - check-xrpl
+
+allowBuilds:
+  esbuild: true

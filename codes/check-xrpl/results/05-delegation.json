@@ -1,0 +1,204 @@
+{
+  "script": "05-delegation",
+  "network": "wss://s.altnet.rippletest.net:51233",
+  "ranAt": "2026-12-02T06:53:59.105Z",
+  "accounts": {
+    "MI": "raGgy4NazwbYLwBXym3yGc81ZKc4e1DKDs",
+    "MB": "rUfyzuYrwjT9vAV9Me5kfRmp7wrPQGeXAf",
+    "RT": "r4jKGuBgb3McUcpRyCHvgzSpao6JLSi3UB",
+    "SH": "rsjV8ggi5cocPUfa46qmqnNwpnJVi5R8fW",
+    "APP": "rG5mEfBwa1cHQxedjNnPm5nmBpUHT3Cy6h",
+    "C1": "rhoVJei478Pm7fFHmmDxJGUWFkFABZmy8B"
+  },
+  "rows": [
+    {
+      "id": "T0-2",
+      "title": "リザーブ",
+      "expect": "記録",
+      "result": "reserve_base 1 XRP ／ reserve_inc 0.2 XRP ／ rippled 3.5.0-rc6",
+      "verdict": "ℹ️"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment PermissionDelegationV1_1 が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment MPTokensV1 が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment TokenEscrow が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment Credentials が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "D-1",
+      "title": "発行用 → 受付端末に CredentialCreate・MPTokenAuthorize を委任",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "FB5E9BD165A5AD181A531A3842DD2544B5964132FD93F6664B357B5CB28D7BB1",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/FB5E9BD165A5AD181A531A3842DD2544B5964132FD93F6664B357B5CB28D7BB1"
+    },
+    {
+      "id": "D-1",
+      "title": "受付端末が発行用の名前で CredentialCreate",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "4E715908D1AE5DF9F902EA3DAB37F0A7C068FD0A415E4180F8FD55494790937A",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/4E715908D1AE5DF9F902EA3DAB37F0A7C068FD0A415E4180F8FD55494790937A"
+    },
+    {
+      "id": "D-1",
+      "title": "台帳に Account＝発行用・Delegate＝受付端末 が残る",
+      "expect": "—",
+      "result": "Account raGgy4NazwbYLwBXym3yGc81ZKc4e1DKDs ／ Delegate r4jKGuBgb3McUcpRyCHvgzSpao6JLSi3UB",
+      "verdict": "✅"
+    },
+    {
+      "id": "D-1",
+      "title": "受付端末が発行用の名前で MPTokenAuthorize（保有の許可）",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "4E35CB97D3A3FAF05513D09D33EE26F6EF13442905A5AF693902CBEB23E74215",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/4E35CB97D3A3FAF05513D09D33EE26F6EF13442905A5AF693902CBEB23E74215"
+    },
+    {
+      "id": "D-2",
+      "title": "給付用 → 受付端末に EscrowCreate を委任",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "6524E1B9801D13E739CA88227F050E861E3F3B4934BD8B9079ECFA33A968DF98",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/6524E1B9801D13E739CA88227F050E861E3F3B4934BD8B9079ECFA33A968DF98"
+    },
+    {
+      "id": "D-2",
+      "title": "受付端末が給付用の名前でMPTのエスクローを作る",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "8FE8E11EB863090284DEA829546CA00667F6456C6A6AC1167CBD252A5F4D5FEA",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/8FE8E11EB863090284DEA829546CA00667F6456C6A6AC1167CBD252A5F4D5FEA"
+    },
+    {
+      "id": "D-5",
+      "title": "委任していない種類は送れない",
+      "expect": "拒否（terNO_DELEGATE_PERMISSION）",
+      "result": "terNO_DELEGATE_PERMISSION",
+      "hash": "86DD06DDBBCCE848A37A3551BDAF1785E71918D26B544AA108F9C5C832391FFF",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/86DD06DDBBCCE848A37A3551BDAF1785E71918D26B544AA108F9C5C832391FFF"
+    },
+    {
+      "id": "D-3",
+      "title": "市民 → 避難所に Payment を委任",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "8DFC42B18420908F34543AEF29466F7BA0D6D30D9910C509B45A96E47FF28746",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/8DFC42B18420908F34543AEF29466F7BA0D6D30D9910C509B45A96E47FF28746"
+    },
+    {
+      "id": "D-3",
+      "title": "避難所が市民の名前でMPTを自分宛てに送る",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "25FD5466C6966AF52115AC5042372971D65E3A2F9530505D710650C232623039",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/25FD5466C6966AF52115AC5042372971D65E3A2F9530505D710650C232623039"
+    },
+    {
+      "id": "D-3",
+      "title": "避難所に 20 入る",
+      "expect": "—",
+      "result": "0 → 20",
+      "verdict": "✅"
+    },
+    {
+      "id": "D-4",
+      "title": "避難所が市民の名前で XRP 1 を任意の宛先（L）に送れたか",
+      "expect": "記録",
+      "result": "tesSUCCESS（L の XRP 65.999232 → 66.999232）",
+      "hash": "4A8E2017A11AA1512074AA54B953A5EB95392B2DC1EB1A332FF9405B6E175AD1",
+      "verdict": "ℹ️",
+      "url": "https://testnet.xrpl.org/transactions/4A8E2017A11AA1512074AA54B953A5EB95392B2DC1EB1A332FF9405B6E175AD1"
+    },
+    {
+      "id": "D-6",
+      "title": "発行用が「自分→避難所」の空の委任を送った結果",
+      "expect": "記録",
+      "result": "tecNO_ENTRY",
+      "hash": "70D615419080D31BE7BDD0425690093024B86F010A1B4A8A549743610CF804F8",
+      "verdict": "ℹ️",
+      "url": "https://testnet.xrpl.org/transactions/70D615419080D31BE7BDD0425690093024B86F010A1B4A8A549743610CF804F8"
+    },
+    {
+      "id": "D-6",
+      "title": "市民 → 避難所の委任は発行用からは消えない",
+      "expect": "—",
+      "result": "残っている",
+      "verdict": "✅"
+    },
+    {
+      "id": "D-6",
+      "title": "市民本人が空の Permissions で取り消せる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "7A434E3AE2F4AFC1A6FC7F6F79476D8CCD09C2B8E6DBB7A01E9B038CBAA418B3",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/7A434E3AE2F4AFC1A6FC7F6F79476D8CCD09C2B8E6DBB7A01E9B038CBAA418B3"
+    },
+    {
+      "id": "D-6",
+      "title": "取り消し後は委任オブジェクトがない",
+      "expect": "—",
+      "result": "なし",
+      "verdict": "✅"
+    },
+    {
+      "id": "D-6",
+      "title": "取り消し後は避難所が送れない",
+      "expect": "拒否",
+      "result": "terNO_DELEGATE_PERMISSION",
+      "hash": "76FAEE23CBAF32CCB13AE0CECF8856422720BD47608519491054B1739986C2DF",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/76FAEE23CBAF32CCB13AE0CECF8856422720BD47608519491054B1739986C2DF"
+    },
+    {
+      "id": "D-7",
+      "title": "市民 → アプリに CredentialAccept を委任",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "488A056104673D6BD42F1F3601C7ABEE67A1077E8C923C646F5DAE19A749587E",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/488A056104673D6BD42F1F3601C7ABEE67A1077E8C923C646F5DAE19A749587E"
+    },
+    {
+      "id": "D-7",
+      "title": "アプリが市民の名前で受諾",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "5251063FDF88C487CC7D82B479E0B85CD327F49C09318986CB4377D1AB31B1A2",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/5251063FDF88C487CC7D82B479E0B85CD327F49C09318986CB4377D1AB31B1A2"
+    }
+  ]
+}

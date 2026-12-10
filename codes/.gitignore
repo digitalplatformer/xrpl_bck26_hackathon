@@ -1,0 +1,5 @@
+node_modules/
+
+# setup が書く台帳の設定と鍵（keys.json は秘密）
+.state/
+.DS_Store

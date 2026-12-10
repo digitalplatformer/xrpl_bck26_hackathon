@@ -1,0 +1,162 @@
+{
+  "script": "02-mpt-escrow",
+  "network": "wss://s.altnet.rippletest.net:51233",
+  "ranAt": "2026-12-02T06:36:23.185Z",
+  "accounts": {
+    "MI": "rLXcGot37EtBN92bQzvJ7Xdw4cRJX7z7D1",
+    "MB": "rsgn22gCmpAqmGARBLUAvSneAmDvkDkyoS",
+    "SH": "r3fmSxwsMgVqQkQVMKcz2dpnEUxJEFrZc4",
+    "C1": "rPKphWeSVAkp5BnoqzyUiNQf17tbAxxAbY",
+    "C2": "rEk6c6ffZX4gT7TRCxipaXdLApVMt4uQkr"
+  },
+  "rows": [
+    {
+      "id": "T0-2",
+      "title": "リザーブ",
+      "expect": "記録",
+      "result": "reserve_base 1 XRP ／ reserve_inc 0.2 XRP ／ rippled 3.5.0-rc6",
+      "verdict": "ℹ️"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment MPTokensV1 が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "T0-1",
+      "title": "amendment TokenEscrow が有効",
+      "expect": "—",
+      "result": "enabled",
+      "verdict": "✅"
+    },
+    {
+      "id": "E-1",
+      "title": "給付用から市民宛てにMPTをエスクロー",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "B5EF033321CD764D9F5B63E808625E402C120D61DA551AC1CBA4428584941F85",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/B5EF033321CD764D9F5B63E808625E402C120D61DA551AC1CBA4428584941F85"
+    },
+    {
+      "id": "E-11",
+      "title": "作成者（給付用）の OwnerCount が1増える",
+      "expect": "—",
+      "result": "1 → 2",
+      "verdict": "✅"
+    },
+    {
+      "id": "E-2",
+      "title": "発行者は自分のMPTをエスクローできない",
+      "expect": "拒否",
+      "result": "tecNO_PERMISSION",
+      "hash": "884BBF5E045662CF2460A46FCE81D1D6D7CE995431B0556E3FD8224052E61771",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/884BBF5E045662CF2460A46FCE81D1D6D7CE995431B0556E3FD8224052E61771"
+    },
+    {
+      "id": "E-3",
+      "title": "CancelAfter だけのエスクローは作れない",
+      "expect": "拒否（temMALFORMED）",
+      "result": "temMALFORMED",
+      "hash": "F61C50FB48804D9F94154CA499234D48EF7FAD02C527E2D93A76950262819093",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/F61C50FB48804D9F94154CA499234D48EF7FAD02C527E2D93A76950262819093"
+    },
+    {
+      "id": "E-4",
+      "title": "FinishAfter より前は完了できない",
+      "expect": "拒否（tecNO_PERMISSION）",
+      "result": "tecNO_PERMISSION",
+      "hash": "19171D1FC5AE232E13584E7E2C9EBD2AFF263BD933A5D9D17E0FD7A5D45173B4",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/19171D1FC5AE232E13584E7E2C9EBD2AFF263BD933A5D9D17E0FD7A5D45173B4"
+    },
+    {
+      "id": "E-8",
+      "title": "許可のない宛先へのエスクローは作成時に拒否",
+      "expect": "拒否",
+      "result": "tecNO_AUTH",
+      "hash": "89F5CA01D757CFDA3F2F998061A88AC9E7CF0E423C8B03FF144D61042A2992F3",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/89F5CA01D757CFDA3F2F998061A88AC9E7CF0E423C8B03FF144D61042A2992F3"
+    },
+    {
+      "id": "E-5",
+      "title": "宛先以外（避難所）が完了できる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "B27E4F7B5684577728B0124BA9151CC8787DA4FC395140744219C373AB2CB1D4",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/B27E4F7B5684577728B0124BA9151CC8787DA4FC395140744219C373AB2CB1D4"
+    },
+    {
+      "id": "E-5",
+      "title": "MPTは宛先（市民）に入る",
+      "expect": "—",
+      "result": "0 → 100",
+      "verdict": "✅"
+    },
+    {
+      "id": "E-6",
+      "title": "CancelAfter の後は完了できない",
+      "expect": "拒否（tecNO_PERMISSION）",
+      "result": "tecNO_PERMISSION",
+      "hash": "4F0D61FC2450D4736A3885A9D0E5656A5B318DE942A55853535AE400D7A75079",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/4F0D61FC2450D4736A3885A9D0E5656A5B318DE942A55853535AE400D7A75079"
+    },
+    {
+      "id": "E-7",
+      "title": "期限切れを第三者（L）が戻せる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "2188ED011B59370A2711A1F0C66DD4F7B64F09DF3C6F2800B97518D356E89E42",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/2188ED011B59370A2711A1F0C66DD4F7B64F09DF3C6F2800B97518D356E89E42"
+    },
+    {
+      "id": "E-7",
+      "title": "MPTは作成者（給付用）に戻る",
+      "expect": "—",
+      "result": "700 → 800",
+      "verdict": "✅"
+    },
+    {
+      "id": "E-9",
+      "title": "宛先の許可を取り消すと完了できない",
+      "expect": "拒否",
+      "result": "tecNO_AUTH",
+      "hash": "3DEBEEBA44A7734F6197D3E44107230B7E012C2526E3B5BDAF80EA64FAEAFF59",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/3DEBEEBA44A7734F6197D3E44107230B7E012C2526E3B5BDAF80EA64FAEAFF59"
+    },
+    {
+      "id": "E-9",
+      "title": "期限後は戻せる",
+      "expect": "tesSUCCESS",
+      "result": "tesSUCCESS",
+      "hash": "8116147F553ECFC2EB3F13DAD52AED144EB90A1629FC8593AD7CAE6B98434C77",
+      "verdict": "✅",
+      "url": "https://testnet.xrpl.org/transactions/8116147F553ECFC2EB3F13DAD52AED144EB90A1629FC8593AD7CAE6B98434C77"
+    },
+    {
+      "id": "E-10",
+      "title": "給付用の全額（850）＋エスクロー分（50）を回収しようとした",
+      "expect": "記録",
+      "result": "tesSUCCESS",
+      "hash": "8EB96D0D0E3F1103DF7B18840F0ADA36F8B488A401576E4B4C62F92FA20162C1",
+      "verdict": "ℹ️",
+      "url": "https://testnet.xrpl.org/transactions/8EB96D0D0E3F1103DF7B18840F0ADA36F8B488A401576E4B4C62F92FA20162C1"
+    },
+    {
+      "id": "E-10",
+      "title": "エスクローは残り、額も変わらない",
+      "expect": "—",
+      "result": "給付用の残高 850 → 0 ／ エスクロー 50",
+      "verdict": "✅"
+    }
+  ]
+}
