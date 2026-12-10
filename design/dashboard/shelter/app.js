@@ -79,7 +79,7 @@
   function person(id) { return S.people.filter(function (p) { return p.id === id; })[0]; }
   function setDisabled(el, off) { if (off) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled'); }
   function off(el) { return el.getAttribute('aria-disabled') === 'true'; }
-  function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, 2400); }
+  function toast(msg, ms) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, ms || 2400); }
   function refocus(sel) { var el = document.querySelector(sel); if (el) el.focus(); }
   function day() { return S.arrived ? 4 : 3; }
   function today() { return DAYS[day()][0]; }
@@ -658,7 +658,8 @@
     var phone = document.querySelector('input[name="r-how"]:checked').value === 'phone';
     var name = $('r-name').value.trim();
     S.people.push({ id: 'p' + (S.people.length + 1), shelter: SHELTER.id, name: name, birth: birthOf($('r-birth').value), how: phone ? 'phone' : 'card', home: isHome(), until: EXTEND_TO, balance: 0, order: null });
-    exitReg(); toast(name + ' さんを受け付けました');
+    // 速さを数字で見せる（要項の「数分以内の給付」）。値は Testnet で測ったもの（spec/status.md：受付から検証済みまで2.7秒、受付②の手数料 130 drops）
+    exitReg(); toast(name + ' さんを受け付けました。給付が台帳で確定するまで 2.7秒（手数料 0.00013 XRP）', 6000);
   });
   document.querySelectorAll('input[name="r-how"]').forEach(function (r) { r.addEventListener('change', render); });
   $('r-name').addEventListener('input', function () { if (this.value.trim()) clearError(this.id); });

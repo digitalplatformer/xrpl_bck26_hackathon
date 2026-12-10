@@ -25,7 +25,7 @@
   const sum = values => values.reduce((a,b)=>a+b,0);
   const rateText = rate => rate+'倍';        // 1倍・1.5倍・2倍
   // 被害オラクルが地区ごとに書く被害スコア（0〜100。07）。値と地区の形はデモ用の架空のもの（下に敷く実在の地図の川に沿わせただけ）。
-  // 座標は緯度・経度。1つの Price Oracle に載るのは10件までなので、地区は8つ。川に近いほどスコアが高い。
+  // 座標は緯度・経度。地区は8つ。川に近いほどスコアが高い。スコアは台帳（Price Oracle）には書かない（07。2026-12-10）
   // 避難所のある3地区のスコアは共有のデモの値（D.shelters の score）を使う
   const AREAS = [
     {name:'北西地区',score:15,area:[[35.65348,139.53602],[35.6548,139.54684],[35.65568,139.55659],[35.64469,139.55442],[35.64689,139.54468],[35.64645,139.53602]]},
@@ -144,12 +144,13 @@
           split.forEach((qty,v)=>{
             if(!qty)return;
             const mine=units.slice(at,at+qty); at+=qty;
-            const people={};
-            mine.forEach(u=>{people[u.id]=round2((people[u.id]||0)+ITEMS[k][1]-u.fund)});
+            const people={}, fundBy={}, qtyBy={};
+            // fundBy・qtyBy：人ごとの基金分と個数（個人のページの「使った先」で、市分と基金分を分けて見せる）
+            mine.forEach(u=>{people[u.id]=round2((people[u.id]||0)+ITEMS[k][1]-u.fund);fundBy[u.id]=round2((fundBy[u.id]||0)+u.fund);qtyBy[u.id]=(qtyBy[u.id]||0)+1});
             const fund=round2(mine.reduce((t,u)=>t+u.fund,0));
             // id は配達ID（発注日＋避難所＋事業者）。交換の Batch と市民の代金の Payment の Memo に入る
             rows.push({id:'D-12'+String(date).padStart(2,'0')+'-'+(s+1)+'XY'[v],day,shelter:s,vendor:v,item:k,qty,
-              fund,city:round2(qty*ITEMS[k][1]-fund),people,served:[...new Set(mine.filter(u=>u.fund>0).map(u=>day+'-'+u.id))]});
+              fund,city:round2(qty*ITEMS[k][1]-fund),people,fundBy,qtyBy,served:[...new Set(mine.filter(u=>u.fund>0).map(u=>day+'-'+u.id))]});
           });
         }
       });
@@ -288,7 +289,7 @@
     const expiryLink=stage===3?link('expiry','未受取の給付と回収額を見る'):'';
     const cumulative=cashed();
     const rows=inPeriod(cumulative);
-    return header(views.overview,'',true)+section('財源から事業者への支払い',periods+paymentFlow(cumulative,rows)+expiryLink)+rateBreakdown(rows)+rateMap();
+    return header(views.overview,'',true)+section('財源から事業者への支払い',periods+paymentFlow(cumulative,rows)+expiryLink)+rateBreakdown(rows)+rateMap()+scoreHistory();
   }
   // 倍率別の内訳（03「画面への影響」）：換金で払った額を、適用した倍率（1・1.5・2）ごと、財源ごとに分ける。期間は流れの図と同じ（累計／表示日分）
   function rateBreakdown(rows){
@@ -332,9 +333,27 @@
   }
   function residents(id) {
     const p=people[id], g=grants(p), t=totals(g);
+    const who=escape(p.name)+'さん', grantAcc=ACC.grant(p.shelter), shelterName=escape(shelters()[p.shelter].name);
+    // 給付エスクロー1本ごとの台帳の記録：作成（受付）→ 完了（19:00）か、取消（期限の後。キーパー）
+    const grantLg=g.map(x=>[{t:'EscrowCreate',from:grantAcc,to:who,by:'受付の Batch（受付端末が委任で送る）'},
+      ...(x.state==='完了'?[{t:'EscrowFinish',from:grantAcc,to:who,by:'19:00 の発注で避難所が送る'}]:[]),
+      ...(x.state==='失効'?[{t:'EscrowCancel',from:'期限切れの給付エスクロー',to:grantAcc,by:ACC.keeper+'が送る（権限のない別アカウント）'}]:[])]);
+    // 使った先：届いた分の代金（本人の市分）と、同じ配達に払われた基金分
+    const uses=ordered().filter(x=>p.id in x.people);
+    const useLg=uses.map(x=>[{t:'Payment',from:who,to:shelterName,by:'届いた分の代金（避難所が委任で送る。Memo に配達ID）'},
+      {t:'Payment',from:shelterName,to:vendors[x.vendor],by:'交換の Batch。市分'},
+      ...(x.fundBy[p.id]?[{t:'Payment',from:shelterName,to:vendors[x.vendor],by:'同じ交換の Batch。基金分'}]:[])]);
     return link('roster/'+p.shelter,'在所者と希望用品に戻る')+header(p.name+'さんの給付','受付場所　'+shelters()[p.shelter].name+' ／ 在所の期限　'+p.until)+
       facts([['今、注文に使える給付額',fmt(usableAmount(g)),'MPT']])+
-      section('給付ごとの記録',table(['対象','給付額（MPT）','状態','使用額（MPT）'],g.map(x=>[x.label,fmt(x.amount),x.state,fmt(x.used)]),[1,3],'grant-columns'))+
+      // 給付の行き先（デモの見せ場：使われなかった給付が期限の後に市の給付用に戻る。08 の場面7・9）
+      splitFigure('市が用意した給付（'+g.length+'日分）',t.amount,'MPT',[['注文に使った額',t.used],['本人の手元に残った額',t.held],
+        ['期限を過ぎて市の給付用に戻った額',t.expired],...(t.pending?[['まだ期限が来ていない額',t.pending]]:[])])+
+      section('給付ごとの記録',table(['対象','給付額（MPT）','状態','使用額（MPT）'],g.map(x=>[x.label,fmt(x.amount),x.state,fmt(x.used)]),[1,3],'',grantLg)+
+        (t.expired?note('19:00 の発注に含まれなかった日の給付は、期限を過ぎると本人にも避難所にも使えなくなり、誰が送っても市の給付用に戻る。送るのは権限のないキーパー。'):''))+
+      section('使った先',uses.length?table(['配達ID','品目','事業者','本人の市分（MPT）','子ども基金（MPT）'],
+        [...uses.map(x=>[x.id,ITEMS[x.item][0]+' × '+x.qtyBy[p.id],vendors[x.vendor],fmt(x.people[p.id]),x.fundBy[p.id]?fmt(x.fundBy[p.id]):'—']),
+         ['合計','','',fmt(round2(sum(uses.map(x=>x.people[p.id])))),fmt(round2(sum(uses.map(x=>x.fundBy[p.id]))))]],[3,4],'',[...useLg,[]])+
+        note('おむつの代金の'+FUND_RATE*100+'％は、子ども基金の基金分MPTから同じ交換の取引で払われる。本人は割引の操作をしない。'):note('注文記録なし'))+
       section('手元に残った給付',table(['残高（MPT）'],[[fmt(t.held)]],[0]));
   }
   // 地区の被害の地図：地区の色＝被害区分（被害スコアから）。丸の印＝避難所で、ある地区の区分がその避難所の換金倍率になる。
@@ -388,6 +407,17 @@
       // 出典は地図の外（地図の中に文字を増やさない）。Esri の利用条件で表示が必要
       '<figcaption class="map-credit" translate="no">Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors</figcaption></figure>');
   }
+  // 被害スコアの履歴（07「被害オラクル」）：市のサービスが台帳の外（API）で公開する。足すだけで、過去の行は変えない。
+  // version は履歴全体の sha256 で、換金の Memo から参照する。ここの値は見かけだけ。スコアの算出方法（データソースと手法）は未決（Q17）なので出さない
+  const scoreText=score=>score.toFixed(1);
+  const scoreVersion=date=>{let h=2166136261;for(const c of 'score'+AREAS.map(a=>scoreAt(a,date)).join())h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h.toString(16).padStart(8,'0')};
+  function scoreHistory(){
+    const date=scenes[stage].date;
+    const rows=districts.flatMap((a,s)=>[[3,a.score],...(a.history||[])].filter(([from])=>from<=date).map(([from,score])=>{const lv=levelOf(score);
+      return [a.name,escape(shelters()[s]?.name||'—'),'12月'+from+'日から',scoreText(score),'被害'+lv.level,rateText(lv.rate)]}));
+    return section('被害スコアの履歴（避難所のある地区）',table(['地区','避難所','いつから','被害スコア（0〜100）','被害区分','換金倍率'],rows,[3,5],'score-columns')+
+      note('被害スコアは台帳に書かず、市が履歴を公開する（履歴の版 <code translate="no">'+scoreVersion(date)+'…</code>）。換金で払う取引の Memo に、使ったスコア・倍率・履歴の版を残す。'));
+  }
   const paymentStatus=()=> '12月'+scenes[stage].date+'日時点の事業者への支払記録なし';
   function paymentList() {
     if(!cashed().length)return note(paymentStatus());
@@ -404,14 +434,15 @@
     // 避難所 × 換金した日で行を分ける。倍率は交換の時点の被害で決まり、日によって違うことがある
     const byShelter=shelters().flatMap((f,s)=>[...new Set(rows.filter(x=>x.shelter===s).map(x=>x.day))].map(day=>{
       const r=rows.filter(x=>x.shelter===s&&x.day===day);
-      return [escape(f.name),paidDate(day),rateLabel(r[0]),fmt(round2(sum(r.map(x=>x.city)))),fmt(round2(sum(r.map(x=>x.fund)))),fmt(paidOf(r))];
+      return [escape(f.name),paidDate(day),rateLabel(r[0])+'<br><small>被害スコア '+scoreText(scoreAt(AREAS[SHELTER_AT[s].area],exchangeDate(r[0])))+'</small>',fmt(round2(sum(r.map(x=>x.city)))),fmt(round2(sum(r.map(x=>x.fund)))),fmt(paidOf(r))];
     }));
     return link('overview','支援状況トップに戻る')+header(vendors[id]+'への支払い')+
       table(['財源','換金したMPT',paymentPeriod==='daily'?'支払額（表示日分・RLUSD）':'支払額（累計・RLUSD）'],[['市の自主財源',fmt(o.city),fmt(o.cityPaid)],['子ども基金',fmt(o.fund),fmt(o.fundPaid)]],[1,2],'',[
-        o.city?[{t:'Payment',from:vendors[id],to:ACC.issuer,by:'換金の Batch（'+datesFor('city')+'）で返却'},{t:'Payment',from:ACC.city,to:vendors[id],by:'市分 × 倍率'}]:[],
+        o.city?[{t:'Payment',from:vendors[id],to:ACC.issuer,by:'換金の Batch（'+datesFor('city')+'）で返却'},{t:'Payment',from:ACC.city,to:vendors[id],by:'市分 × 倍率（Memo に被害スコア・倍率・履歴の版）'}]:[],
         o.fund?[{t:'Payment',from:vendors[id],to:ACC.issuer,by:'換金の Batch（'+datesFor('fund')+'）で返却'},
-         {t:'Payment',from:ACC.fund,to:vendors[id],by:'基金分 × 倍率'}]:[]])+
-      section('納品先の避難所と倍率',table(['納品先の避難所','換金日','換金倍率','市の基本分（MPT）','基金分（MPT）','支払額（RLUSD）'],byShelter,[2,3,4,5],'day-columns'))+
+         {t:'Payment',from:ACC.fund,to:vendors[id],by:'基金分 × 倍率（Memo に被害スコア・倍率・履歴の版）'}]:[]])+
+      section('納品先の避難所と倍率',table(['納品先の避難所','換金日','換金倍率','市の基本分（MPT）','基金分（MPT）','支払額（RLUSD）'],byShelter,[2,3,4,5],'day-columns')+
+        note('支払額 ＝ 換金したMPT × 納品先の避難所の倍率。払う取引の Memo に、使った被害スコア・倍率・スコアの履歴の版が市の署名つきで残り、後から計算し直せる。'))+
       section('市の基本分の内訳',table(['納品先の避難所','避難者','市の基本分（MPT）'],people.flatMap((p,i)=>{const city=round2(sum(rows.map(row=>row.people[p.id]||0)));return city?[[shelters()[p.shelter].name,link('people/'+i,p.name+'さん'),fmt(city)]]:[]}),[2],'delivery-columns'));
   }
   // 子ども基金の使い道（spec/layers/08 の場面9）：寄付が基金分 MPT になったこと・どの避難所にいくら配ったか・どこに使われたか・基金の受け取り用に残った額
@@ -559,6 +590,8 @@
     // 失効の EscrowCancel は、権限のない別アカウントのキーパーが送る（03「キーパーとClawback」）
     const returnLedger=days.map(n=>closed.some(g=>g.day===n && g.state==='失効')?
       [{t:'EscrowCancel',from:'期限切れの給付エスクロー',to:'各避難所の給付用',by:ACC.keeper+'が送る（猶予の後）'}]:[]);
+    // 給付が失効した人（名前から個人のページへ。1本ごとの EscrowCancel はそこで見る）
+    const expiredPeople=people.map((p,i)=>{const lost=grants(p).filter(x=>x.state==='失効');return {p,i,count:lost.length,amount:round2(sum(lost.map(x=>x.amount)))}}).filter(x=>x.count);
     // 発行上限の余裕（最大の倍率で見積もる）
     const room=issueRoom();
     const roomRows=room.map(r=>[r.name,fmt(r.backing),fmt(r.outstanding),fmt(r.need),fmt(r.room),fmt(r.more)]);
@@ -587,6 +620,9 @@
       section('日別の基本分（市内合計・MPT）',table(['給付の対象日','市が用意した額','注文に含まれた人への給付','うち物資代に使った額','給付用に戻った額'],history,[1,2,3,4],'',returnLedger)+
         note('19時の発注に含まれなかった基本分は、その日の終了後、猶予期間を過ぎるとキーパーが失効させ、避難所の給付用に戻ります。')+
         note('受取済みの基本分のうち、使わなかった額は本人の残高に残ります（回収しない）。'))+
+      (expiredPeople.length?section('給付が失効した人',table(['避難者','避難所','失効した給付（本）','給付用に戻った額（MPT）'],
+        expiredPeople.map(x=>[link('people/'+x.i,escape(x.p.name)+'さん'),escape(shelters()[x.p.shelter].name),String(x.count),fmt(x.amount)]),[2,3],'',
+        expiredPeople.map(x=>[{t:'EscrowCancel',from:'期限切れの給付エスクロー',to:ACC.grant(x.p.shelter),by:ACC.keeper+'が送る（権限のない別アカウント）'}]),[1])):'')+
       section('発行上限の余裕（最大の倍率 '+rateText(MAX_RATE)+' で見積もり）',table(['MPT（裏付けの口座）','裏付けの残高（RLUSD）','未換金のMPT','未換金 × '+MAX_RATE+'（RLUSD）','余裕（RLUSD）','あと発行できるMPT'],roomRows,[1,2,3,4,5],'limit-columns')+
         note('未換金には、給付用の残高・給付エスクロー・市民・避難所・事業者の残高と、基金の受け取り用がまだ配分していない基金分MPTを含める。'))+
       section('避難所ごとの給付用（市分MPT）',table(['給付用','補充した額','給付エスクローに入れた額','失効で戻った額','残高'],accountRows,[1,2,3,4],'shelter-balances',accountLg,[0])+

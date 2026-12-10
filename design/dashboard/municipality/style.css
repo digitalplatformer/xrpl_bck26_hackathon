@@ -267,6 +267,8 @@ html:lang(en) .flow-body{block-size:calc(var(--h) + var(--space-32))}
 
 /* 避難所 × 換金日の表：避難所名と換金日は割らない（「12月／4日」「A市立第一／小学校」になっていた） */
 #content .day-columns td:nth-child(-n+2){white-space:nowrap}
+/* 被害スコアの履歴：短い値ばかりなので折り返さない */
+#content .score-columns td{white-space:nowrap}
 /* 日ごとの支払いの表：日付の列を割らない（予算の使用率の CSS を消したときに一緒に消していたので戻す） */
 #content .limit-columns td:first-child{white-space:nowrap}
 /* 支払先・避難所の名前は語の途中で割らない（「事業／者X」になっていた） */
@@ -306,6 +308,9 @@ html:lang(en) .flow-body{block-size:calc(var(--h) + var(--space-32))}
 .split-figure li::before{content:"";position:absolute;left:0;width:var(--space-24);height:50%;box-sizing:border-box;border-left:2px solid var(--gray-600)}
 .split-figure li:first-child::before{top:50%;border-top:2px solid var(--gray-600)}
 .split-figure li:last-child::before{bottom:50%;border-bottom:2px solid var(--gray-600)}
+/* 行き先が3つ以上のとき：間の行は縦線を通し、横の枝を足す（個人のページの給付の行き先） */
+.split-figure li:not(:first-child,:last-child)::before{top:0;height:100%}
+.split-figure li:not(:first-child,:last-child)::after{content:"";position:absolute;left:0;top:50%;width:var(--space-24);border-top:2px solid var(--gray-600)}
 .split-figure strong{font-size:var(--std-24);line-height:1.2}
 .split-figure small{font-size:var(--dns-14);font-weight:400}
 #content details.allocation-detail{inline-size:100%;margin:0}
