@@ -1,0 +1,295 @@
+/*
+  受益者アプリ（スマホ）プロトタイプ v6
+  デザインシステム：MySov（~/Desktop/Projects/mysovapp。土台はデジタル庁デザインシステム）
+    部品の値は src/components/ui/*.tsx と app/globals.css から写した（コメントに部品名を書く）
+  準拠スキル：spacing-system / type-scale / japanese-web-typesetting / check-contrast / remove-ai-look / ooui-design
+*/
+:root{
+  color-scheme: light;
+  --demo-zoom:1; /* 端末はデスクトップでも原寸で表示する */
+
+  /* spacing-system：10トークン（MySov の Tailwind 値もこの刻みに載っている） */
+  --space-4:4px; --space-8:8px; --space-12:12px; --space-16:16px; --space-24:24px;
+  --space-32:32px; --space-48:48px; --space-64:64px; --space-96:96px; --space-128:128px;
+  /* MySov Spacing Rules */
+  --screen-content: var(--space-24);
+  --section-gap: var(--space-32);
+  --intro-gap: var(--space-32);
+  --category-gap: var(--space-24);
+  --block-gap: var(--space-16);
+  --action-stack: var(--space-16);
+  /* MySov の部品から写した、spacing-system の10段にない値。由来は DESIGN.md「スケール外の値」。ここ以外に直書きしない */
+  --mysov-statusbar-h:44px;    /* PhoneFrame StatusBar：h-11 */
+  --mysov-statusbar-x:28px;    /* PhoneFrame StatusBar：px-7 */
+  --mysov-statusbar-gap:6px;   /* IosStatusBarIcons：gap-1.5 */
+  --mysov-tabbar-top:10px;     /* BottomTabBar：pt-2.5 */
+  --mysov-tabbar-bottom:40px;  /* BottomTabBar：pb-10（ホームインジケーターの分） */
+  --mysov-tab-gap:2px;         /* BottomTabBar の項目：gap-0.5 */
+  --mysov-tab-y:6px;           /* BottomTabBar の項目：py-1.5 */
+  --mysov-toast-y:10px;        /* Toast：py-2.5 */
+  --note-max:288px;            /* InlineNote：max-w-72 */
+  /* 部品の寸法（余白ではない。spacing-system の対象外だが、1か所で決める） */
+  --touch:44px;                /* 押せる領域の最小（MySov min-h-11） */
+  --pill-h:56px;               /* PillButton：min-h-14 */
+  --step-dot:32px;             /* StepNav の丸（カード用に詰めた版） */
+  --step-row:48px;             /* StepNav の行 */
+  --icon-24:24px; --icon-20:20px; --icon-18:18px; --icon-16:16px;   /* Material Symbols の大きさ（MySov） */
+  --side-w:380px;              /* 端末の外のパネルの幅 */
+
+  /* デジタル庁タイポ。ウェイトは 400・700 のみ */
+  --std-45:45px; --std-24:24px; --std-20:20px; --std-16:16px;
+  --lh-std-45:1.4; --lh-std-24:1.5; --lh-std-20:1.5; --lh-std-16:1.7;
+  --dns-16:16px; --dns-14:14px; --lh-dns:1.3; --lh-dns-120:1.2;
+  --oln-16:16px; --oln-14:14px; --lh-oln:1;
+  --xs:12px; --lh-xs:1.625;          /* MySov：脇役の 12px（text-xs leading-relaxed） */
+  --tab-label:10px;                  /* MySov BottomTabBar：text-[10px] */
+  --ls:0.02em;                       /* デジタル庁の内蔵字間 */
+  --font:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
+  --font-num:"Inter","Noto Sans JP",sans-serif;   /* 数字は Inter（japanese-web-typesetting：Noto Sans JP＋Inter）。ユーザー指定 2026-12-02 */
+
+  /* 色：MySov globals.css／デジタル庁トークンの実値 */
+  --canvas:#F4F6FA;          /* --color-canvas */
+  --white:#FFFFFF;
+  --text-main:#0F172A;       /* --color-text-main */
+  --gray-900:#1A1A1A;
+  --gray-700:#4D4D4D;
+  --gray-600:#666666;        /* 補足・ラベル */
+  --gray-200:#CCCCCC;        /* 囲みの線・つなぐ線 */
+  --gray-100:#E6E6E6;        /* 区切り線・未到達の丸 */
+  --primary:#243A6B;         /* --md-sys-color-primary */
+  --on-primary:#FFFFFF;
+  --error-1:#EC0000;         /* error-1 = red-800。白地で4.6:1 */
+  /* 黄色は使わない（RULES R-043／台帳 no-yellow-attention）。締め切りが近いことは文言と太さで示す */
+
+  --radius-16:16px;
+  --shadow-bar-top:0 -2px 8px rgba(15,23,42,.05);  /* --shadow-bar-top */
+
+  --stage:#E4E7EE;           /* 端末の外（デモ操作の地） */
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--stage);color:var(--text-main);font-family:var(--font);
+  font-size:var(--std-16);line-height:var(--lh-std-16);letter-spacing:var(--ls);
+  line-break:strict;text-wrap:pretty;text-autospace:normal}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0}
+ol,ul{list-style:none;padding:0}
+button{font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums;letter-spacing:0}
+[hidden]{display:none !important}
+/* japanese-web-typesetting「文末を孤立させない」：最後の意味のまとまりを改行させない（5〜12字） */
+.ja-tail{display:inline-block;white-space:nowrap}
+/* japanese-web-typesetting「文節の切れ目で折り返す」：中央揃えの短い説明で、単語の途中で割れないように */
+.ja-phrase-wrap{word-break:keep-all;overflow-wrap:anywhere}   /* display を指定した部品でも hidden で必ず隠す（タブ・締め切りの行が残る不具合の修正） */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Material Symbols Rounded（MySov §6.5） */
+.ms{font-family:"Material Symbols Rounded";font-weight:400;font-style:normal;line-height:1;letter-spacing:0;display:inline-block;
+  white-space:nowrap;font-feature-settings:"liga";-webkit-font-smoothing:antialiased;font-size:var(--icon-24);
+  font-variation-settings:"FILL" 0,"wght" 400,"GRAD" 0,"opsz" 24}
+.ms.fill{font-variation-settings:"FILL" 1,"wght" 400,"GRAD" 0,"opsz" 24}
+
+/* デジタル庁のフォーカス（黒の輪郭＋黄色。例外なし） */
+/* フォーカスは紺の輪郭（黄色の輪は使わない。RULES R-043） */
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+/* ===== 舞台 ===== */
+.stage{display:flex;gap:var(--space-48);justify-content:center;align-items:flex-start;padding:var(--space-48) var(--space-16)}
+.device{width:390px;height:844px;flex:none;position:relative;border-radius:44px;overflow:hidden;
+  box-shadow:0 0 0 10px #111;display:flex;flex-direction:column;background:var(--canvas)}
+.side{width:var(--side-w);flex:none}
+@media (max-width:860px){
+  .stage{display:block;padding:0}
+  .device{width:auto;height:100dvh;border-radius:0;box-shadow:none}
+  .side{width:auto;padding:var(--space-32) var(--space-16) var(--space-48)}
+}
+
+/* StatusBar（PhoneFrame：h-11 px-7、時刻 dns-14B-120）。端末の表示なのでアプリの内容を入れない */
+.statusbar{flex:none;display:flex;justify-content:space-between;align-items:center;height:var(--mysov-statusbar-h);padding:0 var(--mysov-statusbar-x)}
+.statusbar time{font-size:var(--dns-14);line-height:var(--lh-dns-120);font-weight:700;font-variant-numeric:tabular-nums}
+.statusbar .icons{display:flex;gap:var(--mysov-statusbar-gap);align-items:center}
+
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
+.view[hidden]{display:none}
+.scroll{flex:1;overflow-y:auto;padding:var(--space-16) var(--screen-content) var(--space-32)}
+
+/* LargeTitleHeader（mb-6、std-24B-150） */
+.large-title{font-size:var(--std-24);line-height:var(--lh-std-24);font-weight:700;margin-bottom:var(--space-24)}
+/* LargeTitleHeader の subtitle（mt-1 text-xs gray-600）。誰の画面かを示す（共用の端末・家族が代わりに使う場合のため） */
+.large-title:has(+ .title-sub){margin-bottom:0}
+.title-sub{margin:var(--space-4) 0 var(--intro-gap);font-size:var(--xs);line-height:var(--lh-xs);color:var(--gray-600)}
+
+/* 今日のポイントと締め切り */
+/* ラベル→数字→締め切りを同じ左端から縦に並べる（結論は左から読む順に置く。2026-12-03 ユーザー指示） */
+.points{display:block}
+.points dt{font-size:var(--dns-16);line-height:var(--lh-dns);color:var(--gray-600)}
+.points dt{margin-bottom:var(--space-4)}
+.points dd{font-size:var(--std-45);line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}   /* 数字1行だけなので std-45 の行高1.4は広すぎる。1.2にして、下の締め切りとの間を詰める */
+.points dd small{font-size:var(--std-20);margin-left:var(--space-4)}
+/* 締め切りの行：結論（数字）を支える条件なので、14px・1行のUI用の行高（dns 1.3）にする。太くするのは時刻だけ（2026-12-03 ユーザー指摘） */
+.points + .deadline{margin-top:var(--space-8)}
+.deadline + .note{margin-top:var(--space-4)}
+.deadline{display:flex;align-items:center;gap:var(--space-4);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--text-main)}
+.deadline .ms{font-size:var(--icon-16);color:var(--gray-600)}
+.deadline b{font-weight:700}
+.deadline .left{color:var(--gray-600);margin-left:var(--space-4)}
+.deadline.is-near .left{color:var(--text-main);font-weight:700}   /* 1時間を切ったら「あと◯分」を太字の黒に（色は変えない） */
+
+/* InfoCard（rounded-16 bg-white px-4、行 py-4・区切り gray-100） */
+.card{background:var(--white);border-radius:var(--radius-16);padding:0 var(--space-16)}
+.card > *{padding:var(--space-16) 0}
+.card > * + *{border-top:1px solid var(--gray-100)}
+.section{margin-top:var(--section-gap)}
+
+/* SectionMetaHeader（mb-3、text-xs gray-600） */
+.meta{font-size:var(--xs);line-height:var(--lh-xs);color:var(--gray-600);margin-bottom:var(--space-12)}
+
+/* InlineNote（max-w-72 text-xs leading-relaxed gray-600） */
+.note{font-size:var(--xs);line-height:var(--lh-xs);color:var(--gray-600);max-width:var(--note-max)}
+.card > .note{padding-top:0;border-top:0}
+
+/* 状態の案内（締め切り後・期間終了など、消えない案内） */
+.notice b{display:block;font-size:var(--std-16);line-height:var(--lh-std-16)}
+.notice p{color:var(--gray-700);margin-top:var(--space-4)}
+
+/* 受付 */
+#v-reg .scroll{padding-top:var(--space-24)}
+.reg-lead{font-size:var(--std-16);line-height:var(--lh-std-16);margin-bottom:var(--space-24)}
+/* 25セルの仮QRに四辺4セルの白地を含める。1セル最大8pxで、図柄は最大200px。 */
+/* 上はSVG内にも白地があるため、説明の下はその分も含めて空ける。 */
+.card.qr-card{padding:var(--space-24) var(--space-24) calc(var(--space-24) + var(--space-32))}
+.qr-card > div{display:flex;flex-direction:column;align-items:center;gap:0;padding:0}
+.qr{width:min(100%,calc(33 * var(--space-8)));height:auto;aspect-ratio:1;display:block;color:var(--text-main)}
+.qr-card .note{max-width:min(100%, 22em);text-align:center;text-box:trim-both cap alphabetic}
+.checking{display:flex;flex-direction:column;align-items:center;gap:var(--space-8);padding:var(--space-32) 0;text-align:center}
+.spinner{width:40px;height:40px;border-radius:50%;border:3px solid var(--gray-100);border-top-color:var(--primary);animation:spin 1s linear infinite;margin-bottom:var(--space-8)}   /* MySov：待機中は primary の線のリング */
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+/* InfoCard（行：ラベル gray-600 左／値 text-main 右、dns-16N-130） */
+.info > div{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-16)}
+.info dt{flex:none;font-size:var(--dns-16);line-height:var(--lh-dns);color:var(--gray-600)}
+.info dd{text-align:right;font-size:var(--dns-16);line-height:var(--lh-dns)}
+
+/* 品目：分類ごとのカード */
+.catalog-title{font-size:var(--std-20);line-height:var(--lh-std-20);font-weight:700}
+.catalog-lead{margin-top:var(--space-4);margin-bottom:var(--section-gap)}
+.group + .group{margin-top:var(--category-gap)}
+.current-order{margin-bottom:var(--space-16);color:var(--text-main);max-width:none}
+.repeat-btn{display:block;margin:0 0 var(--space-12);padding:0}
+.stock{font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600);text-align:right;flex:none}
+.item.is-out .item-name b{color:var(--gray-600)}
+
+/* 品目の行 */
+.item{display:flex;align-items:center;gap:var(--space-16)}
+.item-name{flex:1;min-width:0}
+.item-name b{display:block;font-size:var(--dns-16);line-height:var(--lh-dns);font-weight:700}
+.item-name > span{display:block;font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600);margin-top:var(--space-4)}
+.stepper{display:flex;align-items:center;gap:var(--space-4)}
+.stepper button{width:var(--touch);height:var(--touch);border-radius:50%;border:1px solid var(--gray-600);background:var(--white);color:var(--text-main);
+  display:flex;align-items:center;justify-content:center;padding:0}
+/* 無効：避難所（dashboard/shelter-v2）と同じ表し方。opacity で薄くすると記号が 2.55:1 まで落ちるので、色で示す。
+   記号は gray-600（白に対して 5.7:1）を保ち、枠だけ gray-200 に弱める（枠の弱さは意図した例外。押せないことを示す） */
+.stepper button[aria-disabled="true"]{border-color:var(--gray-200);color:var(--gray-600);cursor:not-allowed}
+.stepper output{min-width:2.2ch;text-align:center;font-size:var(--std-20);line-height:var(--lh-std-20);font-weight:700;font-variant-numeric:tabular-nums}
+.qty{font-weight:700;font-variant-numeric:tabular-nums}
+
+/* 注文した物：StepNav（current＝primary、done を追加。カードの中なので丸 32・行 48 に詰めた版） */
+.steps li{display:grid;grid-template-columns:var(--step-dot) 1fr;column-gap:var(--space-12);align-items:center;position:relative;min-height:var(--step-row)}
+.steps .dot{width:var(--step-dot);height:var(--step-dot);border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;
+  background:var(--gray-100);color:var(--gray-900);font-size:var(--dns-14);font-weight:700}
+.steps .dot .ms{font-size:var(--icon-20)}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:calc(var(--step-dot) / 2);top:calc(var(--step-dot) + var(--space-8));bottom:calc(-1 * var(--space-8));width:1px;background:var(--gray-200)}
+.steps li.done .dot,.steps li.now .dot{background:var(--primary);color:var(--on-primary)}
+.steps li.done:not(:last-child)::after{background:var(--primary)}
+.steps li.now .label{color:var(--primary);font-weight:700}
+.steps .label{font-size:var(--std-16);line-height:var(--lh-dns);color:var(--gray-900)}
+
+/* DeleteTextButton（dns-14N-130・error-1・min-h-11・delete アイコン）。注文した物のカードの中に置き、「変更をやめる」と位置と色で分ける */
+.card > .card-action{padding:var(--space-4) 0}
+/* 台帳の記録を出していないとき・中身がないときは、カードの行（区切り線と余白）を作らない */
+body:not(.show-ledger) .card > #ledger-report,.card > #ledger-report:empty{display:none}
+.del-btn{display:flex;align-items:center;justify-content:center;gap:var(--space-8);width:100%;min-height:var(--touch);padding:0 var(--space-16);
+  border:0;background:none;color:var(--error-1);font-size:var(--dns-14);line-height:var(--lh-dns)}
+.del-btn .ms{font-size:var(--icon-20)}
+/* 締め切り間際の注意（ボタンの直上） */
+.warn-line{display:flex;align-items:center;justify-content:center;gap:var(--space-4);margin-bottom:var(--space-8);
+  font-size:var(--dns-14);line-height:var(--lh-dns);font-weight:700;color:var(--text-main);text-align:center}
+.warn-line[hidden]{display:none}
+.warn-line .ms{font-size:var(--icon-18)}
+
+/* 画面下の操作（bottom-action）。合計は vc-present の「共有される情報 · 1項目」と同じ置き方 */
+.bottom-action{flex:none;padding:var(--space-16) var(--screen-content) var(--space-24)}
+.bottom-action[hidden]{display:none}
+.summary{text-align:center;font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600);margin-bottom:var(--space-16);font-variant-numeric:tabular-nums}
+.summary.is-over{color:var(--text-main);font-weight:700}
+.actions{display:grid;gap:var(--space-8)}
+
+/* PillButton（min-h-14 rounded-full px-6 oln-16B-100） */
+.pill{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--pill-h);padding:0 var(--space-24);border:0;
+  border-radius:999px;font-size:var(--oln-16);line-height:var(--lh-oln);font-weight:700;background:var(--primary);color:var(--on-primary)}
+.pill.outline{background:var(--white);color:var(--primary);border:1px solid currentColor}
+/* 無効：避難所と同じ。面 gray-100 に文字 gray-600（4.6:1）。面と地 canvas の差（1.15:1）は意図した例外：押せないことを文字の色と面の弱さで示す */
+.pill[aria-disabled="true"]{background:var(--gray-100);color:var(--gray-600);cursor:not-allowed}
+.pill.outline[aria-disabled="true"]{background:var(--white);border-color:var(--gray-200)}
+/* テキストボタン（画面の中の操作：14px、タッチ 44px） */
+.text-btn{min-height:var(--touch);border:0;background:none;padding:0 var(--space-8);color:var(--primary);
+  font-size:var(--oln-14);line-height:var(--lh-oln);font-weight:700;text-decoration:underline;text-underline-offset:3px;justify-self:center}
+
+/* 記録 */
+.day + .day{margin-top:var(--section-gap)}
+.ev{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-16)}
+.ev p{font-size:var(--dns-16);line-height:var(--lh-dns)}
+.ev time{flex:none;font-size:var(--dns-14);color:var(--gray-600);font-variant-numeric:tabular-nums}
+.ev .sub{display:block;font-size:var(--dns-14);color:var(--gray-600);margin-top:var(--space-4)}
+
+/* BottomTabBar（bg-white px-2 pt-2.5 pb-10 shadow-bar-top／項目 gap-0.5 py-1.5／ラベル 10px） */
+.tabbar{flex:none;display:flex;background:var(--white);padding:var(--mysov-tabbar-top) var(--space-8) var(--mysov-tabbar-bottom);box-shadow:var(--shadow-bar-top)}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:var(--mysov-tab-gap);padding:var(--mysov-tab-y) 0;border:0;background:none;color:var(--gray-600);min-height:var(--touch)}
+.tabbar button span:last-child{font-size:var(--tab-label);line-height:1}
+.tabbar button[aria-current="page"]{color:var(--primary)}
+
+/* Toast（iPhone：liquid-glass rounded-full px-4 py-2.5 oln-14B-100）。直下の固定物から32px上 */
+.toast-anchor{position:relative;height:0;flex:none}
+.toast{position:absolute;left:0;right:0;bottom:var(--space-32);display:flex;justify-content:center;pointer-events:none;padding:0 var(--screen-content);z-index:2}
+.toast p{padding:var(--mysov-toast-y) var(--space-16);border-radius:999px;font-size:var(--oln-14);line-height:var(--lh-oln);font-weight:700;color:var(--text-main);
+  background:rgb(255 255 255 / .72);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);
+  border:1px solid rgb(255 255 255 / .6);box-shadow:inset 0 1px 0 rgb(255 255 255 / .75),0 12px 32px rgb(15 19 32 / .18)}
+.toast[hidden]{display:none}
+
+/* ===== 端末の外：デモ用の操作（場面のパネル） =====
+   本物のアプリにはないもの。上の帯と同じ「デモ用の色」（shared/demo-bar.css の --demo-*）で塗り、アプリの紺・白・灰を借りない（§1・§8）。
+   場面のボタンは帯の .demo-scenes と同じ表し方：枠 --demo-outline、いま＝--demo-selected の面に --demo-selected-ink の文字と太字、
+   済み＝番号の丸を --demo-ink で塗ってチェック、押せない＝枠 --demo-rule・文字 --demo-muted。縦に並べるので時刻は右の列にそろえる。
+   コントラスト（check-contrast、隣り合う色で測定）：パネル #262626 / 舞台 #E4E7EE 12.2:1、文字 #FFF / #262626 15.1:1、
+   時刻・補足 #A3A3A3 / #262626 6.0:1、枠 #8A8A8A / #262626 4.4:1、押せない枠 #757575 / #262626 3.3:1、
+   いまの面 #FFF / パネル #262626 15.1:1、いまの文字 #262626 / #FFF 15.1:1。
+   余白（spacing-system。親見出しの下＞子どうしの間）：内側 24 ＞ 見出し→最初の場面 16 ＞ 場面どうし 8 */
+.panel{background:var(--demo-surface);color:var(--demo-ink);border-radius:var(--space-12);padding:var(--space-24);font-size:var(--dns-14);line-height:var(--lh-dns)}
+.panel h2{font-size:var(--std-20);line-height:var(--lh-std-20);font-weight:700}
+.panel :focus-visible{outline:2px solid var(--demo-ink);outline-offset:2px}
+.scenes{margin-top:var(--space-16);display:grid;gap:var(--space-8)}
+.scenes button{width:100%;min-height:var(--touch);display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--space-8);align-items:center;text-align:left;
+  padding:var(--space-8) var(--space-16);border:1px solid var(--demo-outline);border-radius:var(--space-8);background:none;color:var(--demo-ink);font-size:var(--dns-14);line-height:var(--lh-dns)}
+.scenes button:hover{background:var(--demo-hover)}
+/* 番号の丸：帯の .demo-scenes .no と同じ大きさ（24、チェック 16） */
+.scenes .no{width:var(--icon-24);height:var(--icon-24);border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid var(--demo-outline);font-size:var(--xs);font-weight:700}
+.scenes .no .ms{font-size:var(--icon-16)}
+.scenes .time{color:var(--demo-muted)}
+.scenes li.done .no{background:var(--demo-ink);border-color:var(--demo-ink);color:var(--demo-surface)}
+.scenes button[aria-current="step"]{background:var(--demo-selected);border-color:var(--demo-selected);color:var(--demo-selected-ink);font-weight:700}
+.scenes button[aria-current="step"] .no{background:var(--demo-selected-ink);border-color:var(--demo-selected-ink);color:var(--demo-selected)}
+.scenes button[aria-current="step"] .time{color:var(--demo-selected-ink)}
+.scenes button:disabled{border-color:var(--demo-rule);color:var(--demo-muted);cursor:not-allowed}
+.scenes button:disabled:hover{background:none}
+/* 押せない理由（場面6・7の両方にかかるので、一覧の下に置く） */
+.scenes-note{margin-top:var(--space-8);font-size:var(--xs);line-height:var(--lh-xs);color:var(--demo-muted)}
+/* パネルの中の文字ボタン：帯の .demo .text-btn と同じ（白・下線） */
+.panel .text-btn{display:block;width:fit-content;margin:var(--space-16) auto 0 0;padding:0;color:var(--demo-ink);font-size:var(--dns-14)}
+.panel .text-btn + .text-btn{margin-top:0}
+
+/* 今日伝えられる量：額は出さず割合だけ。0のときもゲージと分かるよう、枠（gray-600・4.7:1）で入れ物の形を見せる */
+.allowance{margin-bottom:var(--space-16)}
+.allowance-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 var(--space-8);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+#allowance-state{color:var(--text-main);font-weight:700}
+.allowance-bar{box-sizing:border-box;height:var(--space-16);padding:2px;border:1px solid var(--gray-600);border-radius:999px;background:var(--white);overflow:hidden}
+.allowance-bar i{display:block;height:100%;width:0;border-radius:999px;background:var(--primary);transition:width .2s}

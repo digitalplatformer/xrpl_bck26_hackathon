@@ -1,0 +1,514 @@
+/*
+  避難所ダッシュボード 改修案（shelter-v2）
+  土台：デジタル庁デザインシステム（トークン：@digital-go-jp/design-tokens、部品の作法：MySov DESIGN.md §0〜§5）
+  色・書体は受益者アプリ（beneficiary-app）にそろえる：primary #243A6B、和文 Noto Sans JP、数字 Inter
+  準拠スキル：ooui-design / remove-ai-look / spacing-system / type-scale / japanese-web-typesetting / check-contrast
+*/
+:root{
+  color-scheme: light;
+
+  /* spacing-system：10トークン */
+  --space-4:4px; --space-8:8px; --space-12:12px; --space-16:16px; --space-24:24px;
+  --space-32:32px; --space-48:48px; --space-64:64px; --space-96:96px; --space-128:128px;
+  /* 業務画面の割り当て */
+  --page-x: var(--space-32);        /* 本文の左右 */
+  --section-gap: var(--space-64);   /* 節の間（ページ見出し→最初の節も同じ） */
+  --group-gap: var(--space-32);     /* まとまりの間 */
+  --block-gap: var(--space-24);
+  /* 2026-12-04 ユーザー指摘「全体的に余白がきつい」：一段広い側に移した（節 48→64、まとまり 24→32、見出し→中身 16→24、カードの内側 24→32、表と一覧のセル 12/16→16/24。名簿と足りないものの表でセルの値が違っていたのもそろえた） */
+  --card-pad: var(--space-32);
+  --cell-y: var(--space-16);
+  --cell-x: var(--space-24);     /* まとまりの中 */
+
+  /* デジタル庁タイポ（std / dns / oln）。ウェイトは 400・700 */
+  --std-32:32px; --std-24:24px; --std-20:20px; --std-16:16px;
+  --lh-std-32:1.5; --lh-std-24:1.5; --lh-std-20:1.5; --lh-std-16:1.7;
+  --dns-16:16px; --dns-14:14px; --lh-dns:1.3;
+  --oln-16:16px; --oln-14:14px; --lh-oln:1;
+  --xs:12px; --lh-xs:1.625;
+  --ls:0.02em;
+  --font:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
+  --font-num:"Inter","Noto Sans JP",sans-serif;
+
+  /* 色（デジタル庁トークンの実値＋受益者アプリと同じ primary） */
+  --white:#FFFFFF;
+  --canvas:#F4F6FA;            /* 受益者アプリと同じ地 */
+  --text-main:#0F172A;
+  --gray-900:#1A1A1A;
+  --gray-700:#4D4D4D;
+  --gray-600:#666666;          /* 補足・ラベル（白地 5.74:1） */
+  --gray-200:#CCCCCC;          /* 区切り・押せない部品の枠。押せる部品の輪郭には使わない（白で1.6:1）。押せる部品の輪郭は gray-600 */
+  --gray-100:#E6E6E6;          /* 区切り線 */
+  --gray-50:#F2F2F2;           /* 表の見出しの面 */
+  --primary:#243A6B;
+  --primary-container:#DBE3F4;
+  --on-primary:#FFFFFF;
+  /* 黄色は使わない（RULES R-043／台帳 no-yellow-attention）。要対応は文言と太さで示す */
+  --danger:#CE0000;            /* 「届かなかった・足りない」だけに使う */
+  --danger-container:#FDEEEE;  /* 届いた数を変えた行の面。ナビの「いまの画面」の面（primary-container）と意味を混ぜない */
+  --success:#197A4B;           /* green-800：済みの小さな印だけ（MySov「緑とチェック」） */
+  --radius-16:16px; --radius-8:8px;
+  --stage:#E4E7EE;             /* 画面の外（デモ用の操作） */
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--text-main);font-family:var(--font);
+  font-size:var(--std-16);line-height:var(--lh-std-16);letter-spacing:var(--ls);line-break:strict;text-wrap:pretty;text-autospace:normal}
+h1,h2,h3,p,ol,ul,dl,dd,table{margin:0}
+ol,ul{list-style:none;padding:0}
+button,input,select{font:inherit;letter-spacing:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none !important}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums;letter-spacing:0}
+.ja-tail{display:inline-block;white-space:nowrap}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ms{font-family:"Material Symbols Rounded";font-weight:400;font-style:normal;line-height:1;letter-spacing:0;display:inline-block;white-space:nowrap;
+  font-feature-settings:"liga";-webkit-font-smoothing:antialiased;font-size:20px;font-variation-settings:"FILL" 0,"wght" 400,"GRAD" 0,"opsz" 24}
+/* フォーカスは紺の輪郭（黄色の輪は使わない。RULES R-043、台帳 no-yellow-focus-no-native-select） */
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+/* ===== 骨組み：左のナビ＋本文＋（画面の外）デモ用の操作 ===== */
+.app{display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);min-height:calc(100 * var(--demo-vh, 1dvh))}
+:root{--side-w:320px}   /* 「受付する」の左右にゆとりが出る幅（2026-12-04 ユーザー指摘「狭い」で 240→280→320） */
+.side{background:var(--white);border-right:1px solid var(--gray-100);padding:var(--space-48) var(--space-32);display:flex;flex-direction:column;gap:var(--group-gap)}   /* 避難所名・受付する・ナビは役割の違う3つのまとまり。間は --group-gap（32）、ナビ項目どうしは 8（2026-12-04 ユーザー指摘「まだきつい」） */
+.place b{display:block;font-size:var(--dns-16);line-height:var(--lh-dns);font-weight:700}
+.place > span{display:block;font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600);margin-top:var(--space-4)}
+.nav ul{display:grid;gap:var(--space-8)}
+.nav button{width:100%;display:flex;align-items:center;gap:var(--space-12);min-height:48px;padding:0 var(--space-12);border:0;border-radius:var(--radius-8);
+  background:none;text-align:left;font-size:var(--dns-16);line-height:var(--lh-dns);color:var(--gray-700)}
+.nav button .count{margin-left:auto;font-size:var(--dns-14);color:var(--gray-600)}
+.nav button[aria-current="page"]{background:var(--primary-container);color:var(--primary);font-weight:700}
+.nav button[aria-current="page"] .count{color:var(--primary)}
+
+.main{padding:var(--space-48) var(--page-x) var(--space-96);min-width:0}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-24);margin-bottom:var(--section-gap)}
+.page-head h1,.person-head h1{font-size:var(--std-32);line-height:1.3;font-weight:700}   /* ページの見出し＝32（type-scale：Page title）。節の見出し 20 から 1.6 倍で、段の違いを大きさだけで読めるようにする（以前の 24 は 1.2 倍で弱かった。2026-12-04 ユーザー指摘） */
+/* ページの見出しの補足（在所者の人数・曜日）：見出しの一部だが主語ではないので、節の見出しと同じ 20・400・gray-600 に下げる。
+   32 → 20 は 1.6 倍（type-scale の一段飛ばし）。以前の 16 は 2 倍で離れすぎ、浮いて見えた（2026-12-04 ユーザー指摘）。
+   見出しとの間は文字の空白ではなく余白トークンで取る。括弧は palt で詰め、全角括弧の空きで間延びさせない（japanese-web-typesetting） */
+.page-head h1 small{font-size:var(--std-20);font-weight:400;color:var(--gray-600);margin-inline-start:var(--space-12)}
+.page-head h1 small.wday{margin-inline-start:var(--space-4);font-feature-settings:"palt" 1}   /* palt は曜日の括弧だけに。見出し全体にかけると「受け取り・配布」の中黒まで詰まる */
+.page-head p{font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600);margin-top:var(--space-4)}
+.view[hidden]{display:none}
+.section + .section{margin-top:var(--section-gap)}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-16);margin-bottom:var(--block-gap)}
+.section-head h2{font-size:var(--std-20);line-height:var(--lh-std-20);font-weight:700}
+.section-head p{font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+
+/* ===== 部品 ===== */
+/* ボタン（デジタル庁：solid-fill / outline / text。形はピル＝受益者アプリと同じ） */
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-8);min-height:48px;padding:0 var(--space-24);border:0;border-radius:999px;
+  background:var(--primary);color:var(--on-primary);font-size:var(--oln-16);line-height:var(--lh-oln);font-weight:700;white-space:nowrap}
+.pill.outline{background:var(--white);color:var(--primary);border:1px solid currentColor}
+.pill.small{min-height:36px;padding:0 var(--space-16);font-size:var(--oln-14)}
+/* 押せない状態：薄くする（opacity）と文字が 3:1 を切るので、面と文字の色を替える。文字は gray-600（gray-100 の面で 4.6:1、白で 5.7:1） */
+.pill[aria-disabled="true"],.pill:disabled{background:var(--gray-100);color:var(--gray-600);cursor:not-allowed}
+.pill.outline[aria-disabled="true"],.pill.outline:disabled{background:var(--white);border-color:var(--gray-200)}
+.text-btn{border:0;background:none;padding:0;min-height:44px;color:var(--primary);font-size:var(--oln-14);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+
+/* カード（InfoCard：白、角丸16、枠線なし） */
+.card{background:var(--white);border-radius:var(--radius-16);padding:var(--card-pad)}
+
+/* 今日：数字のまとめ（役割が違うので幅をそろえない。締め切りだけ広く） */
+.summary{display:grid;gap:var(--space-16)}
+.summary + .section{margin-top:var(--section-gap)}   /* 節の外に置いた数字のカード（希望用品）と次の節の間は、節の間と同じ 64 */
+.stat dt{font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.stat dd{margin-top:var(--space-12);font-size:var(--std-32);line-height:1.2;font-weight:700}
+.stat dd small{font-size:var(--dns-16);font-weight:400;color:var(--gray-600);margin-left:var(--space-4)}
+.stat .sub{margin-top:var(--space-8);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+
+/* 次にやること */
+/* 次にやること：まだの項目は印を付けない（「!」の丸はAIっぽい）。済んだ項目だけ小さなチェック */
+.todo.card{padding-block:var(--space-8)}   /* 行の上下 24 と合わせて、見た目の内側の余白を左右と同じ 32 にする */
+.todo li{display:flex;align-items:center;gap:var(--space-24);padding:var(--space-24) 0}
+.todo li + li{border-top:1px solid var(--gray-100)}
+.todo .what{flex:1;min-width:0}
+.todo .what b{display:block;font-size:var(--dns-16);line-height:var(--lh-dns)}
+.todo .what span{display:block;margin-top:var(--space-4);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.todo .done-icon{font-size:20px;color:var(--success);flex:none}
+.todo li.is-done .what b{color:var(--gray-600);font-weight:400}
+
+/* 表（区切り線は gray-100。見出しは表と同じ白い面に置き、下の線 gray-200 と文字で区別する。
+   灰色の面にすると地の色 canvas とほぼ同じ（1.0:1）になり、表の上端が消える：2026-12-04 ユーザー指摘） */
+.table-wrap{background:var(--white);border-radius:var(--radius-16);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+td.nowrap,th{white-space:nowrap}
+th,td{padding:var(--cell-y) var(--cell-x);text-align:left;vertical-align:middle;font-size:var(--dns-16);line-height:var(--lh-dns)}
+th{background:var(--white);font-size:var(--dns-14);font-weight:700;color:var(--gray-700)}
+thead th{border-bottom:1px solid var(--gray-200)}
+tbody tr + tr td{border-top:1px solid var(--gray-100)}
+td.n,th.n{text-align:right}
+tbody tr.is-selectable{cursor:pointer}
+tbody tr.is-selected td{background:var(--primary-container)}
+.muted{color:var(--gray-600)}
+.tag{display:inline-flex;align-items:center;gap:var(--space-4);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-700)}
+.tag .ms{font-size:16px;color:var(--gray-600)}
+.state-ordered{color:var(--text-main)}
+.state-none{color:var(--text-main);font-weight:700}   /* 黄色にせず太字で示す */
+
+/* 在所者：一覧＋詳細（横に並べる。詳細は選んだ人に属する） */
+.split{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:var(--space-24);align-items:start}
+.kv > div{display:flex;justify-content:space-between;gap:var(--space-16);padding:var(--space-8) 0}
+.kv > div + div{border-top:1px solid var(--gray-100)}
+.kv dt{font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.kv dd{font-size:var(--dns-14);line-height:var(--lh-dns);text-align:right}
+.note{font-size:var(--xs);line-height:var(--lh-xs);color:var(--gray-600)}
+
+/* 数の増減（代わりに入力） */
+.steps-list li{display:flex;align-items:center;gap:var(--space-12);padding:var(--space-8) 0}
+.steps-list li + li{border-top:1px solid var(--gray-100)}
+.steps-list .name{flex:1;font-size:var(--dns-14);line-height:var(--lh-dns)}
+.steps-list .name span{color:var(--gray-600);margin-left:var(--space-4)}
+.stepper{display:flex;align-items:center;gap:var(--space-4)}
+.stepper button{width:36px;height:36px;border-radius:50%;border:1px solid var(--gray-600);background:var(--white);display:flex;align-items:center;justify-content:center;padding:0;position:relative}
+.stepper button::after{content:"";position:absolute;inset:-4px}   /* タッチ・クリックの領域を44pxに（デジタル庁 §0-4） */
+.stepper button[aria-disabled="true"]{border-color:var(--gray-200);color:var(--gray-600);cursor:not-allowed}   /* 記号は gray-600 で 5.7:1 を保ち、枠だけ弱めて押せないことを示す（枠の弱さは意図した例外） */
+.stepper output{min-width:2ch;text-align:center;font-weight:700}
+.sum-line{display:flex;justify-content:space-between;align-items:baseline;margin-top:var(--space-12);font-size:var(--dns-14);color:var(--gray-600)}
+.sum-line b{color:var(--text-main);font-size:var(--dns-16)}
+
+/* 足りないもの：2つの節を同じ幅の1列にそろえる（左端・右端を共有する） */
+/* 本文の最大幅は画面ごとに、中身が折り返さずに収まる幅から決める（2026-12-04 ユーザー指摘「画面いっぱいは微妙」「画面ごとに決めた方がいい」）
+   実測（折り返さない幅）：今日 4枚の数字 1004px ／ 在所者 4列の名簿 945px ／ 足りないもの 697px ／ 受け取り・配布 723px */
+:root{--view-wide:1040px;--view-mid:880px}
+/* 台帳の記録の列を出すとき（デモ用）は、市町村と同じく読む幅を 80rem に広げる。ページ内の見出し・カード・表は同じ幅のまま広がる */
+body.show-ledger{--view-wide:80rem;--view-mid:80rem}
+#v-people{max-inline-size:var(--view-wide)}
+#v-today,#v-orders,#v-deliveries{max-inline-size:var(--view-mid)}   /* 今日：カード3枚と「次にやること」が折り返さずに入る幅。希望用品と同じ */
+/* まだ伝えていない人：名前（その人の在所者の画面へ移る。名簿と同じ見た目）｜どう伝えるか の2列。行の対応を追うために区切り線を使う */
+.pending-list{margin:0;padding:0 var(--cell-x);list-style:none}   /* 左右は表のセルと同じ。名前と「品目」の左端をそろえる */
+.pending-list li{display:grid;grid-template-columns:10em minmax(0,1fr);align-items:center;column-gap:var(--space-24);min-height:64px;padding:var(--cell-y) 0}
+.pending-list li + li{border-top:1px solid var(--gray-100)}
+.pending-list .person-name{justify-self:start;text-align:left}
+.pending-list .how{color:var(--gray-700)}
+#v-orders .table-wrap{max-inline-size:100%;overflow-x:auto}
+#v-orders tbody th{background:var(--white);color:var(--text-main);font-size:var(--dns-16);font-weight:400}
+#v-orders tbody tr + tr th{border-top:1px solid var(--gray-100)}
+/* 決定の操作は表の右下（在所者の詳細の入力と同じ並び：取り消す → 主の操作） */
+.purchase-actions{margin-top:var(--block-gap);justify-content:flex-end}
+.purchase-actions:empty{display:none}
+.purchase-state{display:inline-flex;align-items:center;gap:var(--space-4);font-size:var(--dns-14);line-height:var(--lh-dns);font-weight:700;color:var(--text-main)}
+.purchase-state .ms{font-size:var(--std-20);color:var(--primary)}
+#v-orders .order-detail{display:block;color:var(--gray-600);font-size:var(--dns-14);font-weight:400}
+#v-orders .section-head{flex-wrap:wrap}
+
+/* 受け取り */
+.delivery + .delivery{margin-top:var(--group-gap)}
+.delivery-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-16)}
+.delivery-head b{font-size:var(--dns-16);line-height:var(--lh-dns)}
+.delivery-head span{font-size:var(--dns-14);color:var(--gray-600);margin-left:var(--space-8)}
+.delivery ul{margin-top:var(--block-gap)}
+.delivery li{font-size:var(--dns-16);line-height:var(--lh-dns);color:var(--text-main)}
+.delivery li label{display:flex;align-items:center;gap:var(--space-12);min-height:48px}   /* 確かめる行：押しやすい高さと、行ごとの間隔 */
+.done-mark{display:inline-flex;align-items:center;gap:var(--space-4);font-size:var(--dns-14);font-weight:700;color:var(--success)}
+.done-mark .ms{font-size:18px}
+.check{width:20px;height:20px;accent-color:var(--primary)}
+
+/* 台帳の記録（デモ用の切り替えでだけ表示する） */
+
+/* 受付（右から出るシート。受付中も一覧を見られるよう、画面全体は塞がない） */
+.icon-btn{width:44px;height:44px;border:0;border-radius:var(--radius-8);background:none;display:flex;align-items:center;justify-content:center;color:var(--gray-700)}
+/* 受付の手順：番号の丸＋線（StepNav の横版）。済み＝紺地のチェック、いま＝紺、まだ＝グレー */
+.reg-steps{display:flex;align-items:center;margin-bottom:var(--group-gap);counter-reset:none}
+.reg-steps li{display:flex;align-items:center;gap:var(--space-8);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.reg-steps li + li::before{content:"";display:block;width:32px;height:2px;background:var(--gray-200);margin:0 var(--space-8)}
+.reg-steps .no{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--gray-100);color:var(--gray-900);font-size:var(--dns-14);font-weight:700}
+.reg-steps .no .ms{font-size:18px}
+.reg-steps li.done{color:var(--gray-700)}
+.reg-steps li.done .no,.reg-steps li.now .no{background:var(--primary);color:var(--on-primary)}
+.reg-steps li.done + li::before,.reg-steps li.now::before{background:var(--primary)}
+.reg-steps li.now{color:var(--primary);font-weight:700}
+.birth-preview{margin-top:var(--space-8);font-size:var(--dns-16);line-height:var(--lh-dns);font-weight:700}
+.section-top{margin-top:var(--group-gap)}
+/* 重複のダイアログ（受付を止める。破壊的ではないので赤の丸は使わず、アイコンだけ赤） */
+.backdrop{position:fixed;inset:0;background:rgba(15,23,42,.4);display:flex;align-items:center;justify-content:center;z-index:30}
+.dialog{width:min(440px,calc(100% - 32px));background:var(--white);border-radius:var(--radius-16);padding:var(--space-32) var(--space-24) var(--space-24)}
+.dialog-icon{font-size:32px;color:var(--danger)}
+.dialog h2{margin-top:var(--space-12);font-size:var(--std-20);line-height:var(--lh-std-20);font-weight:700}
+.dialog p{margin-top:var(--space-8);font-size:var(--dns-16);line-height:var(--lh-std-16);color:var(--gray-700)}
+.dialog-actions{display:flex;justify-content:flex-end;gap:var(--space-12);margin-top:var(--group-gap)}
+.field + .field{margin-top:var(--block-gap)}
+.field label,.field legend{display:block;font-size:var(--dns-16);line-height:var(--lh-dns);font-weight:700;margin-bottom:var(--space-8);padding:0}
+.field fieldset{border:0;margin:0;padding:0}
+.field input[type="text"],.field select{width:100%;min-height:48px;padding:0 var(--space-12);border:1px solid var(--gray-600);border-radius:var(--radius-8);background:var(--white);font-size:var(--oln-16)}
+.radio{display:flex;align-items:center;gap:var(--space-8);min-height:44px;font-size:var(--dns-16)}
+.radio input{width:20px;height:20px;accent-color:var(--primary)}
+.result{display:flex;gap:var(--space-12);align-items:flex-start;padding:var(--space-16);border-radius:var(--radius-8);background:var(--gray-50)}
+.result .ms{color:var(--success)}
+.result b{display:block;font-size:var(--dns-16);line-height:var(--lh-dns)}
+.result span{display:block;margin-top:var(--space-4);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.scan{display:flex;flex-direction:column;align-items:center;gap:var(--space-12);padding:var(--space-32) var(--space-16);border-radius:var(--radius-8);background:var(--gray-50);text-align:center}
+.scan .ms{font-size:48px;color:var(--gray-600)}
+
+/* トースト（業務画面：濃い帯＋白文字、2.4秒で消える） */
+.toast{position:fixed;left:50%;bottom:var(--space-32);transform:translateX(-50%);padding:var(--space-12) var(--space-24);border-radius:12px;
+  background:rgba(26,26,26,.95);color:var(--white);font-size:var(--oln-14);font-weight:700;pointer-events:none;z-index:20}
+
+/* ===== 画面の外：デモ用の操作（アプリの上の帯。アプリと重ねない） ===== */
+/* 受益者アプリと同じく、場面を順に切り替える。いま＝紺の面、済み＝チェック（2026-12-03 ユーザー指摘「いきなり19時にするって何だっけ」） */
+
+/* 入力の誤り・重複・身分証なし（UXハーネス H05・H09・H10） */
+.field-error{margin-top:var(--space-12);font-size:var(--dns-14);line-height:var(--lh-dns);font-weight:700;color:var(--danger)}   /* red-900（白地 5.79:1）。エラー文は文言でも示す */
+.result.is-ng{background:var(--danger-container)}
+.result.is-ng .ms{color:var(--danger)}
+.noid{margin-top:var(--block-gap);padding:var(--space-16);border-radius:var(--radius-8);background:var(--gray-50)}
+.noid .label{font-size:var(--dns-14);line-height:var(--lh-dns);font-weight:700;margin-bottom:var(--space-8)}
+.bullets{list-style:disc;padding-left:1.2em;font-size:var(--dns-14);line-height:var(--lh-std-16);color:var(--gray-700)}
+.check-items li{display:flex;align-items:center;gap:var(--space-8);min-height:36px}
+.check-items label{display:flex;align-items:center;gap:var(--space-8);cursor:pointer}
+.delivery-foot{display:flex;justify-content:flex-end;margin-top:var(--block-gap)}
+
+.steps-list li.is-out .name{color:var(--gray-600)}
+.field input::placeholder{color:var(--gray-600)}   /* 白地 5.74:1 */
+
+/* 左のナビは画面に固定し、「受付する」は常に左下に見えるようにする（2026-12-03 ユーザー指示「絶対に見えていないといけない」） */
+.side{position:sticky;top:0;align-self:start;height:calc(100 * var(--demo-vh, 1dvh))}
+/* 「受付する」はこの画面の主な機能。左下に固定し、ほかのボタン（48px・16px）より明らかに大きくする（2026-12-03 ユーザー指摘） */
+#open-reg{width:100%;min-height:64px;margin-block:var(--space-16);font-size:var(--std-20);gap:var(--space-12)}   /* サイドバーの幅いっぱい・64px・20px。上下はまとまりの間（32）に16足して48空け、主な機能のまわりにゆとりを持たせる。ほかのボタン（44〜48px・14〜16px）より明らかに大きい。影は付けない（面の差で足りる：§9） */
+#open-reg .ms{font-size:28px}
+.stat .now{margin-top:var(--space-4);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.stat .now b{color:var(--text-main)}
+
+/* 足りないもの：支援金と購入の合計（超えたときは赤の文字。黄色は使わない） */
+td .stepper{justify-content:flex-end}
+
+/* ===== 受付：専用の画面（受付中は左のナビと本文を隠す） ===== */
+body.is-reg .app{display:none}
+.reg-page{min-height:calc(100 * var(--demo-vh, 1dvh) - 68px);background:var(--canvas);padding:var(--space-32) var(--page-x) calc(56px + var(--space-48) + var(--space-32))}
+.reg-inner{max-width:640px;margin:0 auto}
+.reg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-16);margin-bottom:var(--group-gap)}
+/* やめる操作はすぐ見つかるボタンにする（小さな文字リンクにしない） */
+.quit{min-height:48px;gap:var(--space-8)}
+.quit .ms{font-size:20px}
+.reg-head h1{font-size:var(--std-32);line-height:var(--lh-std-32);font-weight:700}
+.reg-place{font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600);margin-top:var(--space-4)}
+.reg-body{background:var(--white);border-radius:var(--radius-16);padding:var(--space-32)}
+.reg-foot{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--white);box-shadow:var(--shadow-bar-top,0 -2px 8px rgba(15,23,42,.06));padding:var(--space-16) var(--page-x) var(--space-24)}
+.reg-foot-inner{max-width:640px;margin:0 auto;display:flex;justify-content:space-between;gap:var(--space-16)}
+.reg-foot .pill{min-height:56px;padding:0 var(--space-32);font-size:var(--std-20);gap:var(--space-8)}
+.reg-foot #reg-next{min-width:240px}
+.reg-foot .ms{font-size:22px}
+/* 入力欄：フォーカスは枠の色だけ変える（外側の輪と同じ強い色を重ねない） */
+.field input[type="text"]:focus-visible{outline:none;border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+/* 選択肢：押して選ぶカード（MySov Check Card：通常は中立の枠、選んだら紺の枠＋淡い紺の面）。ドロップダウンはやめた */
+.choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:var(--space-12)}
+/* 選択肢どうしは 12（選択肢の内側 12・16 と同じ段。8 だと詰まって見える）。複数の選択肢をまとめる見出しから最初の選択肢までは 16 にして、選択肢どうしより広くする（spacing-system：親見出し → 子 ＞ 子どうし。2026-12-07 ユーザー指摘「余白きつい」） */
+.field fieldset:has(> .choice-grid) > legend{margin-bottom:var(--space-16)}   /* 行の高さをそろえ、選んでも大きさが変わらないようにする */
+.field .choice,.choice{position:relative;display:flex;margin:0;font-weight:400;align-items:center;gap:var(--space-12);min-height:72px;padding:var(--space-12) var(--space-16);
+  border:1px solid var(--gray-600);border-radius:var(--radius-8);background:var(--white);cursor:pointer;font-size:var(--dns-16);line-height:var(--lh-dns)}
+.choice input{width:20px;height:20px;margin:0;accent-color:var(--primary);flex:none}
+.choice span{display:flex;flex-direction:column;gap:var(--space-4)}
+.choice small{font-size:var(--xs);line-height:var(--lh-xs);color:var(--gray-600)}
+.field .choice:has(input:checked),.choice:has(input:checked){border-color:var(--primary);background:var(--primary-container);box-shadow:inset 0 0 0 1px var(--primary)}   /* 太字にすると幅が変わるので、枠と面だけで示す */
+.choice:has(input:checked) small{font-weight:400;color:var(--gray-700)}
+.choice:has(input:focus-visible){outline:2px solid var(--primary);outline-offset:2px}
+.choice input:focus-visible{outline:none}
+
+/* 受付中の作業領域と固定フッター。入力エラーは各欄に対応させる。 */
+body.is-reg :is(.demo,.demo-show){display:none}
+.reg-page{min-height:calc(100 * var(--demo-vh, 1dvh))}
+.reg-body .field + .field{margin-top:var(--group-gap)}
+.field input[aria-invalid="true"]{border-color:var(--danger)}
+.reg-dialog{color:var(--text-main);border:0}
+.reg-dialog::backdrop{background:rgba(15,23,42,.4)}
+.reg-dialog h2:first-child{margin-top:0}
+@media(max-width:600px){
+  .reg-page,.reg-foot{--page-x:var(--space-16)}
+  .reg-body{padding:var(--space-16)}
+  .reg-steps{justify-content:space-between}
+  .reg-steps li{gap:var(--space-4)}
+  .reg-steps li + li::before{display:none}
+  .choice-grid{grid-template-columns:1fr;grid-auto-rows:auto}
+  .field .choice{min-height:48px}
+  .reg-foot-inner{gap:var(--space-8)}
+  .reg-foot .pill{font-size:var(--std-16);padding:0 var(--space-12)}
+  .reg-foot #reg-next{min-width:0;flex:1}
+  .reg-foot .ms,.quit .ms{display:none}
+  .reg-dialog .dialog-actions{flex-wrap:wrap}
+}
+
+#r-scan,.reg-body #r-card{margin-top:var(--group-gap)}
+#qr-video{width:100%;max-height:calc(32 * var(--demo-vh, 1dvh));object-fit:contain;background:var(--gray-900);border-radius:var(--radius-8)}
+
+
+.person-name{border:0;padding:var(--space-4) 0;background:transparent;color:var(--primary);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:0.2em}
+#v-people .table-wrap{overflow-x:auto}
+.return-nav{display:inline-flex;align-items:center;gap:var(--space-8);min-height:var(--space-48);margin-bottom:var(--block-gap);padding:0 var(--space-12);border:0;border-radius:var(--radius-8);background:transparent;color:var(--gray-700);font-size:var(--dns-16)}
+.return-nav span:first-child{font-size:var(--std-24);line-height:1}
+.return-nav:hover{background:var(--gray-100)}
+#back-people{margin-inline-start:calc(-1 * var(--space-12))}   /* 押せる面は残し、矢印の左端を見出しの左端にそろえる */
+#person #save-draft{min-height:48px}
+/* 在所者の詳細：その人のページ。見出し（名前）→ 本人を見分ける情報 → 節（職員がすることのある節から）。
+   節は他の画面と同じ .section（見出しの下 24、節の間 64）。幅は希望用品の画面と同じ */
+#person{max-inline-size:var(--view-mid)}
+.person-head{margin-bottom:var(--section-gap)}
+.person-facts{display:flex;flex-wrap:wrap;column-gap:var(--group-gap);row-gap:var(--space-8);margin-top:var(--space-12)}
+.person-facts > div{display:flex;align-items:baseline;gap:var(--space-8)}
+.person-facts dt{font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.person-facts dd{font-size:var(--dns-16);line-height:var(--lh-dns)}
+.person-facts .tag{font-size:var(--dns-16);color:var(--text-main)}
+.person-card{padding:var(--card-pad)}
+.person-card p{font-size:var(--dns-16);line-height:var(--lh-dns)}
+.person-card .contacted{margin-top:var(--block-gap)}
+.person-card .want{font-size:var(--dns-16)}
+.person-card .record-by{font-size:var(--dns-14)}
+.section-head .intake-button{flex:none}
+/* 入力欄：品目は2列。区切りは各列の行の間だけに引き、列の間は余白で分ける（§9） */
+#person .steps-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--group-gap);margin:0;padding:0;list-style:none}
+#person .steps-list li + li{border-top:0}
+#person .steps-list li:nth-child(n+3){border-top:1px solid var(--gray-100)}
+#person .entry-actions{margin-top:var(--block-gap);justify-content:flex-end}
+#person .entry-actions .sum-line{margin:0 auto 0 0}
+#person .ledger{margin-top:var(--space-24)}
+.entry-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-16)}
+.entry-actions .sum-line{display:block;margin:0}
+.cancel-entry{min-height:44px;padding:0 var(--space-8);background:transparent;border:0;color:var(--gray-700);font-size:var(--dns-14)}
+.cancel-entry span{margin-right:var(--space-4);font-size:var(--std-20);vertical-align:middle}
+.cancel-entry:hover{background:var(--gray-50)}
+
+.roster-group h2{display:flex;align-items:center;gap:var(--space-8)}
+.group-mark{font-size:var(--std-24);flex:none}
+.is-task .group-mark{color:var(--primary);font-variation-settings:'FILL' 1}   /* 職員がすること：塗った！ */
+.is-wait .group-mark,.is-missed .group-mark{color:var(--gray-600)}                                   /* 本人を待っている：時計 */
+.is-done .group-mark{color:var(--success);font-variation-settings:'FILL' 1}   /* 済み：ホームの済みと同じ緑のチェック */
+.roster-group h2 small{font-size:var(--dns-14);font-weight:400;color:var(--gray-600);margin-inline-start:var(--space-4)}
+/* 名簿：3つの表は同じ列・同じ幅（table-layout:fixed）。表をまたいで列の左端がそろう。
+   名前・期限は内容の最長（「田中 まさる さん」「12月3日（今日まで）」）から、操作は「延長するか確認」が1行で入る幅から決める */
+.roster{table-layout:fixed}
+.roster .c-name{width:12em}
+.roster .c-until{width:13em}
+.roster .c-act{width:13em}
+.roster .act{text-align:right}
+.roster-actions{justify-content:flex-end}
+.roster-group :is(th,td){padding:var(--cell-y) var(--cell-x)}
+.roster-group td{white-space:normal;overflow-wrap:anywhere}
+.roster-group button{min-height:44px}
+.roster-actions{display:flex;gap:var(--space-12);flex-wrap:wrap}
+@media(max-width:1000px){.roster-group :is(th,td){padding-inline:var(--space-16)}}
+
+.record-by,.roster-group small.record-by{display:block;font-size:var(--dns-14);margin-top:var(--space-4);margin-inline-start:0}   /* 品目の下に、誰が入れたかを左端をそろえて置く */
+
+/* ほしい物：判断に使う数（伝えた人・支援金・締め切り）を、文章に埋めず「今日」と同じ数字のカードで示す（2026-12-04 ユーザー指摘「文字でだらだら」） */
+.facts{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 比率の帯：全体に対する割合を指す記号。人数と支援金の2か所だけに使う（意味の外で使わない）。
+   地の帯 gray-100 は白に対して弱いが、全体の量は横の「/ 60 pt」で文字でも示すので、意図した例外とする */
+.meter{margin-top:var(--space-12);height:8px;border-radius:999px;background:var(--gray-100);overflow:hidden}
+.meter > span{display:block;height:100%;border-radius:999px;background:var(--primary)}
+.meter.is-over > span{background:var(--danger)}
+.stat dd .of{font-size:var(--dns-16);font-weight:400;color:var(--gray-600);margin-left:var(--space-4)}
+.stat dd b.over{color:var(--danger)}
+
+/* 支援金の帯の凡例：左＝帯の塗り（購入予定）、右＝帯の全体（今日の支援金）。帯の両端と同じ位置に置く */
+.stat .sub .legend{display:flex;justify-content:space-between;gap:var(--space-8)}
+/* 左＝メーターの塗った部分（購入予定）、右端＝メーター全体（今日の支援金）。ラベルと数を縦に積み、右の組はメーターの右端にそろえる */
+.stat .sub .legend > span{display:flex;flex-direction:column}
+.stat .sub .legend > span:last-child{align-items:flex-end;text-align:right}
+.stat .sub .legend b{color:var(--text-main)}
+.stat .sub .legend-note{display:block;margin-top:var(--space-4)}
+
+/* 受け取り・配布（2026-12-04）：① 受け取る → ② 配る。説明は節に1回だけ（§7） */
+.section-note{margin:calc(var(--block-gap) * -1 + var(--space-8)) 0 var(--block-gap);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.wait-line{color:var(--gray-600)}
+/* 受け取る：品目 | 届いた数 の2列。予定どおりの行は名前と数だけ。数を変えた行だけ、面と太字で目立たせる（受け取り・配布 2026-12-04） */
+.check-head{display:flex;justify-content:space-between;margin-top:var(--block-gap);padding:0 var(--space-16) var(--space-8);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.delivery .check-head + ul{margin-top:0}
+.check-items li{display:flex;align-items:center;justify-content:space-between;gap:var(--space-16);min-height:56px;padding:var(--space-8) var(--space-16);border-radius:var(--radius-8)}
+.check-items li + li{margin-top:var(--space-4)}
+.check-items .item{display:flex;flex-direction:column;font-size:var(--dns-16);line-height:var(--lh-dns)}
+.check-items .item small{font-size:var(--dns-14);color:var(--gray-700)}
+.check-items .item small b{color:var(--danger)}   /* 赤は「届かなかった・足りない」だけに使う（受け取った配達の「届かなかった分」と同じ意味） */
+.check-items .is-diff{background:var(--danger-container)}
+.check-items .is-diff .item{font-weight:700}
+.check-items .is-diff output{color:var(--danger)}
+.text-action{min-height:44px;padding:0 var(--space-8);border:0;background:transparent;color:var(--primary);font-size:var(--dns-14);text-decoration:underline;text-underline-offset:0.2em}
+.text-action:hover{background:var(--gray-50)}
+.delivery.is-received .delivery-head{margin-bottom:var(--space-8)}
+.recv-sum{font-size:var(--dns-16);line-height:var(--lh-dns)}
+.recv-lost{margin-top:var(--space-4);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--danger)}
+.lock-note{margin-top:var(--space-12);font-size:var(--dns-14)}
+.delivery.is-received .delivery-foot{justify-content:flex-start;margin-top:var(--space-12)}
+/* 配る：名前は在所者の名簿と同じ幅とリンク。渡したかの列は印か理由 */
+.dist{table-layout:fixed}
+.dist .c-name{width:12em}
+.dist .c-give{width:15em}
+.dist .sub-line{display:block;margin-top:var(--space-4);font-size:var(--dns-14)}
+.dist .wait{font-size:var(--dns-14);line-height:var(--lh-dns)}
+.dist .wait small{display:block;font-size:var(--dns-14)}
+.dist .give{display:inline-flex;align-items:center;min-height:44px}
+.dist tr.is-given td{color:var(--gray-600)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* デモ用の操作（上の帯）は共通の部品 ../../shared/demo-bar.css */
+.due-actions{margin-top:var(--space-16)}
+.pending-list .how small{display:block;margin-top:var(--space-4);font-size:var(--dns-14);color:var(--gray-600)}
+
+/* 代理入力の「今日伝えられる量」：避難者アプリのゲージと同じ規則・同じ見た目（詳細に pt は出さない）。0のときも入れ物の形が見えるよう枠を付ける */
+.intake-form .allowance{margin-top:var(--space-16)}
+.allowance-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 var(--space-8);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.allowance-head .state{color:var(--text-main);font-weight:700}
+.allowance-bar{box-sizing:border-box;height:var(--space-16);padding:2px;border:1px solid var(--gray-600);border-radius:999px;background:var(--white);overflow:hidden}
+.allowance-bar i{display:block;height:100%;border-radius:999px;background:var(--primary)}
+/* 台帳の記録の列（デモ用。shared/demo-bar.css）。固定幅の表（名簿・配る）では、出すときだけ列の幅を取る */
+.c-lg{width:0}
+body.show-ledger .c-lg{width:22em}
+/* 固定幅の表は、決めた列の幅の合計が表の幅を超えると、残りの列（今日の希望用品・渡す物）が幅 0 になる（1024px で台帳の列ありなど）。
+   残りの列に 12em を残す最小幅を表に持たせ、足りない幅では表の枠の中で横にスクロールさせる */
+.roster{min-inline-size:50em}   /* 名前 12 + 在所の期限 13 + 操作 13 + 残りの列 12 */
+.roster-group:not(.is-task) .roster{min-inline-size:37em}   /* 操作の列がない表は 名前 12 + 在所の期限 13 + 残りの列 12（2026-12-08：拡大表示で不要な横スクロールが出ていた） */
+.dist{min-inline-size:39em}     /* 名前 12 + 渡した 15 + 残りの列 12 */
+body.show-ledger .roster{min-inline-size:72em}   /* 台帳の記録の列 22em を足す */
+
+/* ===== 狭い幅（760px 以下）：市町村の画面（municipality-v2/style.css の max-width:760px）にそろえて縦に積む =====
+   左のナビは上に置き、「メニュー・いまの画面」のボタンで開閉する。「受付する」はナビの外に置き、閉じていても常に見える。
+   表は表の枠（.table-wrap）の中で横にスクロールさせ、ページ全体は横にはみ出させない。余白はすべて spacing-system のトークン */
+#menu-toggle{display:none}
+.table-wrap{overflow-x:auto}   /* 角丸の切り抜き（overflow:hidden）の代わり。横スクロールでも角丸は保たれる */
+@media(max-width:760px){
+  .app{display:block}
+  .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--gray-100);padding:var(--space-16);gap:var(--space-12)}
+  #open-reg{margin-block:0}
+  #menu-toggle{display:flex;justify-content:space-between;background:var(--primary-container);color:var(--primary);font-weight:700}
+  #menu-toggle::after{content:"▾"}
+  #menu-toggle[aria-expanded="true"]::after{content:"▴"}
+  #menu-toggle[aria-expanded="false"] + ul{display:none}
+  .nav ul{margin-top:var(--space-12)}
+  .nav button{min-height:44px}
+  .main{padding:var(--space-24) var(--space-16) var(--space-64);--section-gap:var(--space-32);--group-gap:var(--space-24);--card-pad:var(--space-16);--cell-x:var(--space-16)}
+  .page-head{flex-wrap:wrap}
+  .page-head h1,.person-head h1{font-size:var(--std-24)}   /* 343px の本文で「受け取り・配布」が1行に入る段（type-scale：一段下げる） */
+  .page-head h1 small{font-size:var(--std-16)}
+  .section-head,.delivery-head{flex-wrap:wrap}
+  .facts{grid-template-columns:minmax(0,1fr)}
+  .todo li{flex-wrap:wrap;gap:var(--space-12)}
+  .todo .what{flex-basis:100%}
+  .pending-list li{grid-template-columns:minmax(0,1fr);row-gap:var(--space-4)}
+  .split{grid-template-columns:minmax(0,1fr)}
+  #person .steps-list{grid-template-columns:minmax(0,1fr)}
+  #person .steps-list li:nth-child(n+2){border-top:1px solid var(--gray-100)}
+  .person-facts{column-gap:var(--space-24)}
+  .check-items li{padding-inline:var(--space-8)}
+  .check-head{padding-inline:var(--space-8)}
+  .dialog-actions{flex-wrap:wrap}
+  /* 固定幅の表（名簿・配る）：決めた列の幅の合計が本文より広いと、残りの列（今日の希望用品・渡す物）が幅 0 になる。
+     列の幅を一段詰め、残りの列に 12em を残す最小幅を表に持たせて、表の枠の中で横にスクロールさせる。3つの名簿の列の左端は引き続きそろう */
+  .roster .c-name,.dist .c-name,.roster .c-until{width:9em}
+  .roster .c-act{width:10em}
+  .dist .c-give{width:11em}
+  .roster{min-inline-size:40em}   /* 9 + 9 + 10 + 残りの列 12 */
+  .dist{min-inline-size:32em}     /* 9 + 11 + 残りの列 12 */
+  body.show-ledger .roster{min-inline-size:62em}   /* 台帳の記録の列 22em を足す */
+  .reg-steps{gap:var(--space-8)}   /* 600px 以下で手順の間の線を消したあと、ラベルと次の丸が接しないようにする */
+}
+
+/* 受け取りの履歴（2026-12-07）：受け取った配達ごとのカード。取引は台帳の記録と同じ濃い面で示す（取引＝濃い面。原則 §8） */
+.hist-list{display:grid;gap:var(--space-16);margin:0;padding:0;list-style:none}
+.hist-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--space-8) var(--space-16)}
+.hist-head b{font-size:var(--dns-16);line-height:var(--lh-dns)}
+.hist-head span{font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
+.hist-items{margin-top:var(--space-8);font-size:var(--dns-16);line-height:var(--lh-dns)}
+.hist-tx{margin-top:var(--block-gap);padding:var(--space-16);border-radius:var(--radius-8);background:var(--ledger-bg);color:var(--ledger-ink);font-size:var(--xs);line-height:var(--lh-xs);overflow-x:auto}
+.hist-tx-label{color:var(--ledger-head);margin-bottom:var(--space-8)}
+.hist-tx .tx-cell + .hist-tx-label{margin-top:var(--space-16)}
+/* 取引は「台帳の記録を表示する」のときだけ（2026-12-07 ユーザー指示「職員が見ても混乱する」）。履歴のカード（日時・業者・品目）は常に出す */
+body:not(.show-ledger) .hist-tx{display:none}

@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "project": ".",
+  "files": [
+    "index.html",
+    "style.css",
+    "app.js",
+    "DESIGN.md",
+    "diagram-baseline.json"
+  ],
+  "html": "index.html",
+  "css": "style.css",
+  "discovery": "document",
+  "viewports": [
+    1280,
+    390
+  ],
+  "narrow_width": 860,
+  "max_iterations": 2,
+  "ai_timeout_seconds": 300,
+  "ai_provider": "claude",
+  "apply": false,
+  "browser_review": {
+    "enabled": true,
+    "visual_distinctions": [
+      {
+        "id": "action-kinds",
+        "distinguish_by": [
+          "color",
+          "shape"
+        ],
+        "elements": [
+          {
+            "role": "主要な実行（PillButton solid）",
+            "selector": "#primary"
+          },
+          {
+            "role": "補助の操作（テキストボタン）",
+            "selector": "#secondary"
+          },
+          {
+            "role": "画面の切り替え（タブ）",
+            "selector": ".tabbar button[data-tab=\"log\"]"
+          },
+          {
+            "role": "数の増減",
+            "selector": "#items button[data-step=\"1\"]"
+          },
+          {
+            "role": "デモ操作（端末の外）",
+            "selector": "[data-act=\"close\"]"
+          }
+        ]
+      }
+    ]
+  },
+  "semantic_review": {
+    "enabled": true,
+    "max_iterations": 2,
+    "token_options": [],
+    "contrast_pairs": [
+      {
+        "label": "main-on-canvas",
+        "foreground": "--text-main",
+        "background": "--canvas",
+        "kind": "text",
+        "fontSize": 16,
+        "fontWeight": 400
+      },
+      {
+        "label": "body-on-canvas",
+        "foreground": "--text-body",
+        "background": "--canvas",
+        "kind": "text",
+        "fontSize": 16,
+        "fontWeight": 400
+      },
+      {
+        "label": "body-on-card",
+        "foreground": "--text-body",
+        "background": "--white",
+        "kind": "text",
+        "fontSize": 14,
+        "fontWeight": 400
+      },
+      {
+        "label": "note-on-canvas",
+        "foreground": "--text-sub",
+        "background": "--canvas",
+        "kind": "text",
+        "fontSize": 12,
+        "fontWeight": 400
+      },
+      {
+        "label": "note-on-white",
+        "foreground": "--text-sub",
+        "background": "--white",
+        "kind": "text",
+        "fontSize": 12,
+        "fontWeight": 400
+      },
+      {
+        "label": "primary-button",
+        "foreground": "--on-primary",
+        "background": "--primary",
+        "kind": "text",
+        "fontSize": 16,
+        "fontWeight": 700
+      },
+      {
+        "label": "primary-text",
+        "foreground": "--primary",
+        "background": "--canvas",
+        "kind": "text",
+        "fontSize": 16,
+        "fontWeight": 700
+      },
+      {
+        "label": "disabled-button",
+        "foreground": "--disabled-text",
+        "background": "--disabled-bg",
+        "kind": "text",
+        "fontSize": 16,
+        "fontWeight": 700
+      },
+      {
+        "label": "deadline-caution",
+        "foreground": "--caution",
+        "background": "--canvas",
+        "kind": "text",
+        "fontSize": 16,
+        "fontWeight": 700
+      },
+      {
+        "label": "stepper-border",
+        "foreground": "--control-border",
+        "background": "--white",
+        "kind": "ui"
+      },
+      {
+        "label": "demo-panel",
+        "foreground": "--text-body",
+        "background": "--stage",
+        "kind": "text",
+        "fontSize": 14,
+        "fontWeight": 400
+      }
+    ]
+  },
+  "usability_review": {
+    "enabled": true,
+    "task": "避難所に来た被災者が、受付のQRを読み取ってブラウザで開き、自分のQRをスタッフに見せて受付を終え、19:00の締め切りまでに足りない物と数を選んで避難所に伝え、必要なら伝え直し・取り消しをし、避難所がまとめて購入した物が届いたかを確かめて受け取る"
+  },
+  "diagram_baseline": "diagram-baseline.json"
+}

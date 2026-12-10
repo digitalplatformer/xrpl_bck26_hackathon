@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>避難者アプリ（プロトタイプ）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>/* Webフォント：Noto Sans JP 400/700（和文・デジタル庁）、Inter 400/700（数字・japanese-web-typesetting）、Material Symbols Rounded（MySov）。検査ハーネスが外部CSSを扱えないため、開いたときに読み込む */
+["https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap","https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l);});</script>
+<link rel="stylesheet" href="../shared/demo-bar.css?v=16">
+<link rel="stylesheet" href="style.css?v=20261209size">
+</head>
+<body>
+<h1 class="vh">避難者アプリのプロトタイプ</h1>
+<aside class="demo" id="demo-bar" data-app="beneficiary" data-root="../"></aside>
+<div class="stage">
+
+  <!-- ===================== アプリ（端末の中） ===================== -->
+  <main class="device" aria-label="避難者アプリ">
+    <!-- StatusBar（MySov PhoneFrame／IosStatusBarIcons の形を写した端末の表示） -->
+    <div class="statusbar" aria-hidden="true">
+      <time class="num" id="sb-time">14:32</time>
+      <span class="icons">
+        <svg viewBox="0 0 19 10" width="17" height="10"><rect x="0" y="6" width="3.5" height="4" rx="0.8" fill="currentColor"/><rect x="5" y="4" width="3.5" height="6" rx="0.8" fill="currentColor"/><rect x="10" y="2" width="3.5" height="8" rx="0.8" fill="currentColor"/><rect x="15" y="0" width="3.5" height="10" rx="0.8" fill="currentColor"/></svg>
+        <svg viewBox="0 0 16 12" width="16" height="12"><path d="M8 11.2c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1Z" fill="currentColor"/><path d="M4.7 7.4a4.7 4.7 0 0 1 6.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M2 4.6a8.5 8.5 0 0 1 12 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 27 13" width="25" height="12"><rect x="0.5" y="0.5" width="22" height="12" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/><rect x="2" y="2" width="19" height="9" rx="1.8" fill="currentColor"/><rect x="24" y="4.2" width="1.6" height="4.6" rx="0.8" fill="currentColor" fill-opacity="0.4"/></svg>
+      </span>
+    </div>
+
+    <!-- 受付（受付のQRを読み取ってブラウザで開いた画面） -->
+    <section class="view" id="v-reg" aria-labelledby="reg-title" hidden>
+      <div class="scroll">
+        <h2 class="large-title" id="reg-title">受付</h2>
+        <p class="title-sub">A市立第一小学校</p>
+
+        <div id="reg-qr">
+          <p class="reg-lead">受付のスタッフに、この画面を<span class="ja-tail">見せてください。</span></p>
+          <div class="card qr-card"><div>
+            <svg class="qr" id="qr" viewBox="-4 -4 33 33" role="img" aria-label="受付用のデモQRコード"><path fill="currentColor" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM15 0h1v1h-1zM16 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM21 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM14 1h1v1h-1zM15 1h1v1h-1zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM15 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM21 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM12 3h1v1h-1zM16 3h1v1h-1zM18 3h1v1h-1zM20 3h1v1h-1zM21 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM18 4h1v1h-1zM20 4h1v1h-1zM21 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM14 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM19 6h1v1h-1zM20 6h1v1h-1zM21 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM21 8h1v1h-1zM23 8h1v1h-1zM24 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM8 9h1v1h-1zM9 9h1v1h-1zM15 9h1v1h-1zM16 9h1v1h-1zM17 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM22 9h1v1h-1zM24 9h1v1h-1zM0 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1zM11 10h1v1h-1zM14 10h1v1h-1zM15 10h1v1h-1zM20 10h1v1h-1zM23 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM8 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM12 11h1v1h-1zM13 11h1v1h-1zM14 11h1v1h-1zM15 11h1v1h-1zM18 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM22 11h1v1h-1zM23 11h1v1h-1zM24 11h1v1h-1zM2 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM10 12h1v1h-1zM16 12h1v1h-1zM18 12h1v1h-1zM20 12h1v1h-1zM21 12h1v1h-1zM23 12h1v1h-1zM24 12h1v1h-1zM3 13h1v1h-1zM5 13h1v1h-1zM8 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM17 13h1v1h-1zM21 13h1v1h-1zM22 13h1v1h-1zM24 13h1v1h-1zM1 14h1v1h-1zM2 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM9 14h1v1h-1zM12 14h1v1h-1zM14 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM20 14h1v1h-1zM24 14h1v1h-1zM0 15h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1zM4 15h1v1h-1zM7 15h1v1h-1zM8 15h1v1h-1zM10 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM18 15h1v1h-1zM20 15h1v1h-1zM21 15h1v1h-1zM22 15h1v1h-1zM23 15h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM20 16h1v1h-1zM21 16h1v1h-1zM24 16h1v1h-1zM8 17h1v1h-1zM10 17h1v1h-1zM12 17h1v1h-1zM13 17h1v1h-1zM16 17h1v1h-1zM20 17h1v1h-1zM22 17h1v1h-1zM23 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM2 18h1v1h-1zM3 18h1v1h-1zM4 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM8 18h1v1h-1zM9 18h1v1h-1zM11 18h1v1h-1zM12 18h1v1h-1zM15 18h1v1h-1zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM21 18h1v1h-1zM22 18h1v1h-1zM24 18h1v1h-1zM0 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM12 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM20 19h1v1h-1zM22 19h1v1h-1zM23 19h1v1h-1zM0 20h1v1h-1zM2 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM9 20h1v1h-1zM11 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM18 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM24 20h1v1h-1zM0 21h1v1h-1zM2 21h1v1h-1zM3 21h1v1h-1zM4 21h1v1h-1zM6 21h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM12 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM16 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM21 21h1v1h-1zM22 21h1v1h-1zM24 21h1v1h-1zM0 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM6 22h1v1h-1zM8 22h1v1h-1zM9 22h1v1h-1zM11 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM17 22h1v1h-1zM19 22h1v1h-1zM21 22h1v1h-1zM22 22h1v1h-1zM23 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h1v1h-1zM10 23h1v1h-1zM16 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM21 23h1v1h-1zM24 23h1v1h-1zM0 24h1v1h-1zM1 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM5 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM12 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM18 24h1v1h-1zM19 24h1v1h-1zM22 24h1v1h-1zM24 24h1v1h-1z"/></svg>
+            <p class="note ja-phrase-wrap">あなた専用のQRです。<wbr>スタッフが読むと、<wbr>このスマホが<wbr>あなたのものとして<wbr>登録されます。</p>
+          </div></div>
+        </div>
+
+        <div id="reg-check" hidden>
+          <div class="card"><div class="checking">
+            <span class="spinner" aria-hidden="true"></span>
+            <p><b>スタッフが確認しています</b></p>
+            <p class="note">このまま<span class="ja-tail">お待ちください。</span>時間がかかるときは、スタッフに<span class="ja-tail">お声がけください。</span></p>
+          </div></div>
+        </div>
+
+        <div id="reg-confirm" hidden>
+          <p class="reg-lead">確認できました。次の内容で<span class="ja-tail">受付します。</span></p>
+          <dl class="card info">
+            <div><dt>名前</dt><dd>鈴木 ひかり さん</dd></div>
+            <div><dt>避難所</dt><dd>A市立第一小学校</dd></div>
+            <div><dt>希望用品を伝える締め切り</dt><dd>毎日 <span class="num">19:00</span></dd></div>
+          </dl>
+          <p class="note section">内容が違うときは、スタッフに<span class="ja-tail">お声がけください。</span></p>
+          <div id="ledger-reg"></div>
+        </div>
+      </div>
+      <div class="bottom-action" id="reg-action" hidden>
+        <div class="actions"><button type="button" class="pill" id="accept">この内容で受付する</button></div>
+      </div>
+    </section>
+
+    <!-- 希望用品（2026-12-04 仕様変更：個人は希望用品を伝える。集計と購入は避難所） -->
+    <section class="view" id="v-need" aria-labelledby="need-title">
+      <div class="scroll">
+        <h2 class="large-title" id="need-title">今日の希望用品</h2>
+        <p class="title-sub">鈴木 ひかり さん</p>
+
+        <div class="card" id="deadline-card">
+          <div>
+            <p class="deadline" id="deadline"><span class="ms" aria-hidden="true">schedule</span><span id="deadline-text">伝える締め切り <b>19:00</b><span class="left">あと4時間28分</span></span></p>
+            <p class="note">避難所がみんなの分を集計して、まとめて<span class="ja-tail">買います。</span>すべてそろわないことも<span class="ja-tail">あります。</span></p>
+          </div>
+        </div>
+
+        <div class="card notice section" id="notice" hidden>
+          <div><b id="notice-title">今日は伝えませんでした</b><p id="notice-text"></p></div>
+        </div>
+
+        <div class="section" id="reported" hidden>
+          <p class="meta" id="o-label">伝えた物</p>
+          <div class="card">
+            <div><p class="qty" id="o-items"></p><p class="note" id="o-msg"></p></div>
+            <ol class="steps" id="o-steps" aria-label="進み具合">
+              <li><span class="dot num">1</span><span class="label">伝えた</span></li>
+              <li><span class="dot num">2</span><span class="label">避難所が購入した</span></li>
+              <li><span class="dot num">3</span><span class="label">避難所に届いた</span></li>
+              <li><span class="dot num">4</span><span class="label">受け取った</span></li>
+            </ol>
+            <div id="ledger-report"></div>
+            <div class="card-action" id="cancel-wrap"><button type="button" class="del-btn" id="cancel-order"><span class="ms" aria-hidden="true">delete</span>伝えたのを取り消す</button></div>
+          </div>
+        </div>
+
+        <!-- 品目：分類ごとのカード。今日は希望数を選ぶ。締め切り後は明日のリストとして表示だけする -->
+        <div class="section" id="catalog">
+          <p class="catalog-title" id="catalog-title" hidden>明日のリスト</p>
+          <p class="note catalog-lead ja-phrase-wrap" id="catalog-lead" hidden></p>
+          <p class="note current-order" id="current-order" hidden></p>
+          <button type="button" class="text-btn repeat-btn" id="repeat" hidden>昨日と同じ内容を入れる</button>
+          <div class="allowance" id="allowance" hidden>
+            <p class="allowance-head"><span id="allowance-label">今日伝えられる量</span><span id="allowance-state"></span></p>
+            <div class="allowance-bar" id="allowance-meter" role="meter" aria-labelledby="allowance-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="allowance-fill"></i></div>
+          </div>
+          <div id="items"></div>
+        </div>
+
+        <p class="note section">受け取りは避難所の受付です。わからないときも、受付に<span class="ja-tail">お声がけください。</span></p>
+      </div>
+
+      <div class="toast-anchor"><div class="toast" id="toast" hidden><p role="status" id="toast-text"></p></div></div>
+      <div class="bottom-action" id="order-action">
+        <p class="warn-line" id="warn" hidden><span class="ms" aria-hidden="true">schedule</span><span id="warn-text"></span></p>
+        <p class="summary" id="summary"></p>
+        <div class="actions">
+          <button type="button" class="pill" id="primary" aria-disabled="true">避難所に伝える</button>
+          <button type="button" class="text-btn" id="secondary" hidden>伝え直しをやめる</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 記録 -->
+    <section class="view" id="v-log" aria-labelledby="log-title" hidden>
+      <div class="scroll">
+        <h2 class="large-title" id="log-title">記録</h2>
+        <p class="title-sub">鈴木 ひかり さん</p>
+        <div id="log-list"></div>
+      </div>
+    </section>
+
+    <!-- BottomTabBar -->
+    <nav class="tabbar" id="tabbar" aria-label="画面の切り替え">
+      <button type="button" data-tab="need" aria-current="page"><span class="ms fill" aria-hidden="true">checklist</span><span>希望用品</span></button>
+      <button type="button" data-tab="log"><span class="ms" aria-hidden="true">history</span><span>記録</span></button>
+    </nav>
+  </main>
+
+  <!-- ===================== 端末の外：デモ用の操作 ===================== -->
+  <aside class="side" aria-labelledby="scenes-title">
+    <div class="panel" data-demo-nav>
+      <h2 id="scenes-title">場面</h2>
+      <ol class="scenes" id="scenes">
+        <li><button type="button" data-scene="1"><span class="no num">1</span><span>免許証を見せて、受付のQRを読み取る</span><span class="time num">14:20</span></button></li>
+        <li><button type="button" data-scene="2"><span class="no num">2</span><span>自分のQRをスタッフに見せる</span><span class="time num">14:22</span></button></li>
+        <li><button type="button" data-scene="3"><span class="no num">3</span><span>「この内容で受付する」を押す</span><span class="time num">14:24</span></button></li>
+        <li><button type="button" data-scene="4"><span class="no num">4</span><span>希望用品と数を伝える</span><span class="time num">14:32</span></button></li>
+        <li><button type="button" data-scene="5"><span class="no num">5</span><span>締め切りを過ぎる</span><span class="time num">19:00</span></button></li>
+        <li><button type="button" data-scene="6"><span class="no num">6</span><span>翌朝、避難所に届いたお知らせが来る</span><span class="time num">10:00</span></button></li>
+        <li><button type="button" data-scene="7"><span class="no num">7</span><span>受付で受け取る</span><span class="time num">10:15</span></button></li>
+        <li><button type="button" data-scene="8"><span class="no num">8</span><span>今日の希望用品を伝える</span><span class="time num">10:20</span></button></li>
+      </ol>
+      <p class="scenes-note" id="delivery-help" hidden>場面6・7は、場面4で伝えると選べます。</p>
+      <button type="button" class="text-btn" id="sample-order" hidden>例の内容でデモを見る</button>
+      <button type="button" class="text-btn reset" data-act="reset">最初からやり直す</button>
+    </div>
+  </aside>
+</div>
+<script src="../dashboard/shelter-demo-data.js?v=3"></script>
+<script src="../shared/ledger.js?v=5"></script>
+<script src="app.js?v=20261207morning"></script>
+<script src="../shared/demo-bar.js?v=30"></script>
+</body>
+</html>

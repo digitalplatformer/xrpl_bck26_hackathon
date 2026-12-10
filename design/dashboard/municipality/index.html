@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>市町村 ｜ A市の災害給付</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>/* Webフォント：Noto Sans JP 400/700（和文）、Inter 400/700（数字）、Material Symbols Rounded（アイコン）。検査ハーネスが外部CSSを扱えないため、開いたときに読み込む */
+["https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap","https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l);});</script>
+<link rel="stylesheet" href="../../shared/funding-colors.css">
+<link rel="stylesheet" href="../../shared/demo-bar.css?v=16">
+<link rel="stylesheet" href="../shelter-v2/style.css">
+<link rel="stylesheet" href="style.css?v=81">
+</head>
+<body>
+<aside class="demo" id="demo-bar" data-app="municipality" data-root="../../">
+  <ol class="demo-scenes" aria-label="場面">
+    <li><button type="button" data-stage="0"><span class="no num">1</span>初回の注文前<span class="time num">12月3日</span></button></li>
+    <li><button type="button" data-stage="1"><span class="no num">2</span>初回の換金後<span class="time num">12月4日</span></button></li>
+    <li><button type="button" data-stage="2"><span class="no num">3</span>2回目の換金後<span class="time num">12月5日</span></button></li>
+    <li><button type="button" data-stage="3"><span class="no num">4</span>換金の締め切り後<span class="time num">12月9日</span></button></li>
+  </ol>
+</aside>
+<div class="app">
+  <aside class="side">
+    <div class="place"><b>A市 災害支援担当</b>
+      <div class="date-control">
+        <label for="view-date">表示日 <strong id="date-status"></strong></label>
+        <input type="date" id="view-date" required>
+        <button type="button" id="today">本日に戻る</button>
+      </div></div>
+    <nav class="nav" aria-label="市町村の業務"><button id="menu-toggle" type="button" aria-controls="menu" aria-expanded="false">メニュー</button><ul id="menu"></ul></nav>
+  </aside>
+  <main class="main" id="content"></main>
+</div>
+<script src="../../shared/demo-bar.js?v=30"></script>
+<script src="../shelter-demo-data.js"></script>
+<script src="../../shared/ledger.js?v=5"></script>
+<script src="app.js?v=93"></script>
+</body>
+</html>

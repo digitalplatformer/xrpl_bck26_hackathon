@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "project": ".",
+  "files": [
+    "index.html",
+    "app.js",
+    "style.css",
+    "DESIGN.md"
+  ],
+  "html": "index.html",
+  "css": "style.css",
+  "max_iterations": 3,
+  "usability_review": {
+    "enabled": true,
+    "task": "市の職員が表示日を選び、子ども基金と市の自主財源からA市が事業者に払った金額、倍率で増えた分、納品先を確認する。累計と表示日分を比較する。12月5日の累計78.7 RLUSDと初回注文前の支払い0を区別する。名簿で避難所を展開し希望数と個人の記録を確認する。未受取の基本分と未使用の割引枠の回収を区別する。寄付残額と避難所に配った枠を区別し、登録だけで配分実績が増えないことを確認する。"
+  },
+  "discovery": "document",
+  "viewports": [
+    1280,
+    1440
+  ],
+  "narrow_width": 760,
+  "rendered_review": {
+    "url": "http://127.0.0.1:8460/dashboard/municipality-v2/#overview",
+    "region": ".payment-flow",
+    "widths": [
+      1280,
+      1440,
+      1920
+    ],
+    "languages": [
+      {
+        "id": "ja",
+        "control": "[data-lang=\"ja\"]"
+      },
+      {
+        "id": "en",
+        "control": "[data-lang=\"en\"]"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "0",
+        "control": "[data-stage=\"0\"]",
+        "empty": true
+      },
+      {
+        "id": "1",
+        "control": "[data-stage=\"1\"]",
+        "empty": false
+      },
+      {
+        "id": "2",
+        "control": "[data-stage=\"2\"]",
+        "empty": false
+      },
+      {
+        "id": "3",
+        "control": "[data-stage=\"3\"]",
+        "empty": false
+      }
+    ],
+    "empty_checks": [
+      {
+        "id": "支払い前の帯",
+        "type": "count",
+        "a": ".flow-body",
+        "value": 0
+      },
+      {
+        "id": "支払い前の財源",
+        "type": "count",
+        "a": ".source-opening>div",
+        "value": 2
+      }
+    ],
+    "checks": [
+      {
+        "id": "財源",
+        "type": "count",
+        "a": ".flow-source",
+        "value": 2
+      },
+      {
+        "id": "支払主体",
+        "type": "count",
+        "a": ".flow-city-total",
+        "value": 1
+      },
+      {
+        "id": "納品先",
+        "type": "count",
+        "a": ".flow-city-detail li",
+        "value": 3
+      },
+      {
+        "id": "事業者",
+        "type": "count",
+        "a": ".flow-vendor",
+        "value": 2
+      },
+      {
+        "id": "無地と斜線の共通見出し",
+        "type": "count",
+        "a": ".flow-city-detail .flow-parts",
+        "value": 1
+      },
+      {
+        "id": "財源名から金額",
+        "type": "vertical",
+        "a": ".flow-source .flow-name",
+        "b": ".flow-source strong",
+        "min": 12
+      },
+      {
+        "id": "基金の金額から帯",
+        "type": "horizontal",
+        "a": ".flow-source.fund strong",
+        "b": "rect.fund",
+        "min": 24
+      },
+      {
+        "id": "市の金額から帯",
+        "type": "horizontal",
+        "a": ".flow-source.city strong",
+        "b": "rect.city",
+        "min": 24
+      },
+      {
+        "id": "右の帯から支払額",
+        "type": "horizontal",
+        "a": "rect.payer",
+        "b": ".flow-vendor strong",
+        "min": 24
+      },
+      {
+        "id": "左列とA市",
+        "type": "horizontal",
+        "a": ".flow-source.city",
+        "b": ".flow-payer-box",
+        "min": 16
+      },
+      {
+        "id": "A市と右列",
+        "type": "horizontal",
+        "a": ".flow-payer-box",
+        "b": ".flow-vendor:last-child",
+        "min": 16
+      },
+      {
+        "id": "図の下の納品先別内訳",
+        "type": "inside",
+        "a": ".flow-shelters li",
+        "b": ".flow-city-detail",
+        "min": 0
+      },
+      {
+        "id": "全列の収まり",
+        "type": "inside",
+        "a": ".flow-source,.flow-payer-box,.flow-vendor",
+        "b": ".flow-body",
+        "min": 0
+      }
+    ]
+  }
+}
