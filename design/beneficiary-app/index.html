@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>避難者アプリ（プロトタイプ）</title>
+<title>受益者アプリ（プロトタイプ）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>/* Webフォント：Noto Sans JP 400/700（和文・デジタル庁）、Inter 400/700（数字・japanese-web-typesetting）、Material Symbols Rounded（MySov）。検査ハーネスが外部CSSを扱えないため、開いたときに読み込む */
 ["https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap","https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block"].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l);});</script>
 <link rel="stylesheet" href="../shared/demo-bar.css?v=16">
-<link rel="stylesheet" href="style.css?v=20261209size">
+<link rel="stylesheet" href="style.css?v=20261210spec">
 </head>
 <body>
-<h1 class="vh">避難者アプリのプロトタイプ</h1>
+<h1 class="vh">受益者アプリのプロトタイプ</h1>
 <aside class="demo" id="demo-bar" data-app="beneficiary" data-root="../"></aside>
 <div class="stage">
 
   <!-- ===================== アプリ（端末の中） ===================== -->
-  <main class="device" aria-label="避難者アプリ">
+  <main class="device" aria-label="受益者アプリ">
     <!-- StatusBar（MySov PhoneFrame／IosStatusBarIcons の形を写した端末の表示） -->
     <div class="statusbar" aria-hidden="true">
       <time class="num" id="sb-time">14:32</time>
@@ -42,11 +42,23 @@
           </div></div>
         </div>
 
+        <!-- 鍵の保有の確認：受付端末が出す使い捨ての文字列に、このスマホの鍵で署名する（04 受付の流れ2。台帳には書かない。デモでは模擬） -->
+        <div id="reg-sign" hidden>
+          <p class="reg-lead">スタッフの端末から、確認の依頼が<span class="ja-tail">届きました。</span></p>
+          <div class="card"><div class="checking">
+            <span class="ms sign-icon" aria-hidden="true">phonelink_lock</span>
+            <p><b>このスマホがあなたのものか確かめます</b></p>
+            <p class="note">押すと、このスマホから受付の端末に返事が<span class="ja-tail">届きます。</span>ほかのことには<span class="ja-tail">使われません。</span></p>
+          </div></div>
+          <div id="ledger-sign"></div>
+        </div>
+
+        <!-- 二重受給の確認：受付端末が台帳で自動で確かめる（本人の操作はない） -->
         <div id="reg-check" hidden>
           <div class="card"><div class="checking">
             <span class="spinner" aria-hidden="true"></span>
-            <p><b>スタッフが確認しています</b></p>
-            <p class="note">このまま<span class="ja-tail">お待ちください。</span>時間がかかるときは、スタッフに<span class="ja-tail">お声がけください。</span></p>
+            <p><b>スタッフの端末が確認しています</b></p>
+            <p class="note">すでにほかで受付していないかを<span class="ja-tail">確かめています。</span>このまま<span class="ja-tail">お待ちください。</span>時間がかかるときは、スタッフに<span class="ja-tail">お声がけください。</span></p>
           </div></div>
         </div>
 
@@ -62,7 +74,7 @@
         </div>
       </div>
       <div class="bottom-action" id="reg-action" hidden>
-        <div class="actions"><button type="button" class="pill" id="accept">この内容で受付する</button></div>
+        <div class="actions"><button type="button" class="pill" id="sign">確認に応じる</button><button type="button" class="pill" id="accept">この内容で受付する</button></div>
       </div>
     </section>
 
@@ -86,7 +98,7 @@
         <div class="section" id="reported" hidden>
           <p class="meta" id="o-label">伝えた物</p>
           <div class="card">
-            <div><p class="qty" id="o-items"></p><p class="note" id="o-msg"></p></div>
+            <div><p class="qty" id="o-items"></p><p class="note missing" id="o-missing" hidden></p><p class="note" id="o-msg"></p></div>
             <ol class="steps" id="o-steps" aria-label="進み具合">
               <li><span class="dot num">1</span><span class="label">伝えた</span></li>
               <li><span class="dot num">2</span><span class="label">避難所が購入した</span></li>
@@ -147,7 +159,7 @@
       <h2 id="scenes-title">場面</h2>
       <ol class="scenes" id="scenes">
         <li><button type="button" data-scene="1"><span class="no num">1</span><span>免許証を見せて、受付のQRを読み取る</span><span class="time num">14:20</span></button></li>
-        <li><button type="button" data-scene="2"><span class="no num">2</span><span>自分のQRをスタッフに見せる</span><span class="time num">14:22</span></button></li>
+        <li><button type="button" data-scene="2"><span class="no num">2</span><span>自分のQRを見せ、スマホで確認に応じる</span><span class="time num">14:22</span></button></li>
         <li><button type="button" data-scene="3"><span class="no num">3</span><span>「この内容で受付する」を押す</span><span class="time num">14:24</span></button></li>
         <li><button type="button" data-scene="4"><span class="no num">4</span><span>希望用品と数を伝える</span><span class="time num">14:32</span></button></li>
         <li><button type="button" data-scene="5"><span class="no num">5</span><span>締め切りを過ぎる</span><span class="time num">19:00</span></button></li>
@@ -157,13 +169,14 @@
       </ol>
       <p class="scenes-note" id="delivery-help" hidden>場面6・7は、場面4で伝えると選べます。</p>
       <button type="button" class="text-btn" id="sample-order" hidden>例の内容でデモを見る</button>
+      <button type="button" class="text-btn" id="partial" aria-pressed="false" hidden>一部が届かない場合を見る</button>
       <button type="button" class="text-btn reset" data-act="reset">最初からやり直す</button>
     </div>
   </aside>
 </div>
-<script src="../dashboard/shelter-demo-data.js?v=3"></script>
+<script src="../dashboard/shelter-demo-data.js?v=20261210"></script>
 <script src="../shared/ledger.js?v=5"></script>
-<script src="app.js?v=20261207morning"></script>
+<script src="app.js?v=20261210spec"></script>
 <script src="../shared/demo-bar.js?v=30"></script>
 </body>
 </html>

@@ -1,65 +1,77 @@
 // 市内の避難所ごとの架空の給付・換金記録。
-// 財源は市の自主財源（市分MPT）と子ども基金（基金分MPT）の2つ。県は扱わない（spec/layers/00・03・04）。
+// 財源は市の自主財源（市分MPT）と子ども基金（基金分MPT）の2つ（spec/layers/00・03・04）。
+// デモの値（基本量・寄付・自主財源・補充・倍率・避難所・市民）は3画面で共有する（../shelter-demo-data.js。spec/layers/08）。額はすべて USD（1 MPT ＝ 1 USD）で小数2桁
 (() => {
+  const D = window.shelterDemo;
+  const SH = D.shelters;                                   // S01 第一小学校（南部地区）・S02 中央公民館（中央地区）・S03 北部体育館（北部地区）
+  const shelterIndex = id => SH.findIndex(s=>s.id===id);
   const shelters = () => partners.filter(p=>p.role==='避難所');
   const vendors = ['事業者X','事業者Y'];
   const initialPartners = [
-    ...['A市立第一小学校','中央公民館','北部体育館'].map(name=>({name,role:'避難所',delegated:true})),
+    ...SH.map(s=>({name:s.name,role:'避難所',delegated:true})),
     ...vendors.map(name=>({name,role:'事業者'}))
   ];
   let partners=initialPartners.map(p=>({...p}));
-  const roster = [
-    ...window.shelterDemo.initialPeople().map(p=>({...p,shelter:0})),
-    {id:'c1',name:'山本 直子',shelter:1,until:'12月9日',order:{food:2}},
-    {id:'c2',name:'中村 修',shelter:1,until:'12月9日',order:{water:2}},
-    {id:'n1',name:'小林 美和',shelter:2,until:'12月9日',order:{diaper:2}}
-  ];
+  // 市民 6人（C01〜C06。08）。shelter は避難所の並び（0〜2）に直す
+  const roster = D.initialPeople().map(p=>({...p,shelter:shelterIndex(p.shelter)}));
   const views = {overview:'支援状況トップ', roster:'在所者と希望用品', people:'避難者の給付', expiry:'給付と期限・回収', purchases:'注文と換金支払い', payments:'市から事業者への換金支払い', donors:'子ども基金の使い道', partners:'避難所・事業者の登録'};
 
-  // 値は仮。品目の値段は避難所と共通（shelter-demo-data.js）
-  const ITEMS = window.shelterDemo.items;
-  const DAILY = 10;                          // 市分の1日の基本量（MPT）
-  const FUND_RATE = 0.5, FUND_ITEMS = {diaper:true};
-  // 避難所ごとの基金分の枠（MPT）。03「発行上限」：基金分の枠の合計 × 最大倍率 ≤ 寄付の合計（20 RLUSD）
-  // → 4 × 避難所3 × 1.5 = 18 ≤ 20。4は、第一小学校の高橋さち（おむつ2・食料3）が1日目に本人の市分 10 MPT で払える最小の枠でもある
-  const FUND_LIMIT = 4;
-  // 換金倍率は避難所のある地区の被害区分で決まる（なし1.0・中1.2・大1.5）
+  const ITEMS = D.items;
+  const DAILY = D.daily;                     // 市分の1日の基本量（1 USD）
+  const FUND_RATE = D.fundRate, FUND_ITEMS = D.fundItems;
+  const MAX_RATE = D.maxRate;                // 発行上限を見積もる最大の倍率（2。途中で変えない）
+  const fmt = D.fmt;                         // 額は小数2桁（1.00）
+  const round2 = D.round;
+  const sum = values => values.reduce((a,b)=>a+b,0);
+  const rateText = rate => rate+'倍';        // 1倍・1.5倍・2倍
   // 被害オラクルが地区ごとに書く被害スコア（0〜100。07）。値と地区の形はデモ用の架空のもの（下に敷く実在の地図の川に沿わせただけ）。
-  // 座標は緯度・経度。1つの Price Oracle に載るのは10件までなので、地区は8つ。川に近いほどスコアが高い
+  // 座標は緯度・経度。1つの Price Oracle に載るのは10件までなので、地区は8つ。川に近いほどスコアが高い。
+  // 避難所のある3地区のスコアは共有のデモの値（D.shelters の score）を使う
   const AREAS = [
     {name:'北西地区',score:15,area:[[35.65348,139.53602],[35.6548,139.54684],[35.65568,139.55659],[35.64469,139.55442],[35.64689,139.54468],[35.64645,139.53602]]},
     {name:'北部地区',score:22,area:[[35.65568,139.55659],[35.65612,139.56633],[35.65542,139.57716],[35.64117,139.57824],[35.64381,139.56633],[35.64469,139.55442]]},
-    // 中央地区だけ、12月5日に被害スコアが上がる（47 被害中 → 74 被害大）。倍率が交換の時点の被害で決まることを見せるため（2026-12-08 ユーザー指示）
-    {name:'中央地区',score:47,history:[[5,74]],area:[[35.65542,139.57716],[35.65524,139.5869],[35.65454,139.59664],[35.63677,139.59448],[35.63809,139.58582],[35.64117,139.57824]]},
+    // 中央地区だけ、12月6日に被害スコアが上がる（47 中 → 74 大）。倍率が交換の時点の被害で決まることを見せるため（2026-12-08 ユーザー指示）。
+    // 12月3日〜5日は3つの避難所が小・中・大にそろって見えるよう、上がる日を12月6日（12月5日の発注分の交換の日）にした（2026-12-10。08「デモの規模」）
+    {name:'中央地区',score:47,history:[[6,74]],area:[[35.65542,139.57716],[35.65524,139.5869],[35.65454,139.59664],[35.63677,139.59448],[35.63809,139.58582],[35.64117,139.57824]]},
     {name:'東部地区',score:31,area:[[35.65454,139.59664],[35.65392,139.60638],[35.6526,139.61613],[35.63149,139.61613],[35.63545,139.60638],[35.63677,139.59448]]},
     {name:'西部地区',score:55,area:[[35.64645,139.53602],[35.64689,139.54468],[35.64469,139.55442],[35.6387,139.55226],[35.64073,139.5436],[35.64205,139.53602]]},
     {name:'川西地区',score:74,area:[[35.64469,139.55442],[35.64381,139.56633],[35.64117,139.57824],[35.62753,139.57066],[35.62973,139.5685],[35.63413,139.56416],[35.6387,139.55226]]},
     {name:'南部地区',score:86,area:[[35.64117,139.57824],[35.63809,139.58582],[35.63677,139.59448],[35.62075,139.59231],[35.62313,139.58149],[35.62753,139.57066]]},
     {name:'川東地区',score:63,area:[[35.63677,139.59448],[35.63545,139.60638],[35.63149,139.61613],[35.61477,139.61613],[35.61873,139.60314],[35.62075,139.59231]]}
   ];
-  // 被害区分と倍率（03「倍率」・07）：なし（0〜39）＝1.0、中（40〜69）＝1.2、大（70以上）＝1.5
-  const levelOf = score => score>=70?{level:'大',rate:1.5}:score>=40?{level:'中',rate:1.2}:{level:'なし',rate:1};
-  // 避難所がある地区（避難所の役割の証明に書く）と、地図上の位置。第一小学校＝南部地区、中央公民館＝中央地区、北部体育館＝北部地区
-  const SHELTER_AT = [{area:6},{area:2},{area:1}];
+  // 被害区分と倍率（03「倍率」・07）：小（0〜39）＝1、中（40〜69）＝1.5、大（70以上）＝2
+  const levelOf = score => D.levelOf(score);
+  const LEVELS = D.levels.map(l=>l[0]);      // ['小','中','大']
+  // 避難所がある地区（避難所の役割の証明に書く）と、地図上の位置
+  const SHELTER_AT = SH.map(s=>{const area=AREAS.findIndex(a=>a.name===s.district);AREAS[area].score=s.score;return {area}});
   // 地区の文字は地区の中ほど。避難所のある地区は文字を少し北へ寄せ、避難所の印をその下に置く（文字と印を重ねない）
   const centerOf=a=>[0,1].map(k=>a.reduce((t,p)=>t+p[k],0)/a.length);
   SHELTER_AT.forEach(x=>{const [lat,lng]=centerOf(AREAS[x.area].area);AREAS[x.area].label=[lat+.0022,lng];x.at=[lat-.0024,lng-.0065]});
   // 東部・川東地区の文字は、隣の避難所の名前（英語では長い）と重ならないよう東に寄せる
   [[3,[0,.007]],[7,[-.0015,.004]]].forEach(([i,[dy,dx]])=>{const [lat,lng]=centerOf(AREAS[i].area);AREAS[i].label=[lat+dy,lng+dx]});
-  // 換金倍率は避難所ごと。その避難所がある地区の被害区分で決まる
+  // 倍率は避難所ごと。その避難所がある地区の被害区分で決まる
   // 被害スコアは日によって変わる（被害オラクルの履歴。spec/layers/03・07）。history：[その日から, スコア]。date は12月の日
   const scoreAt=(a,date)=>(a.history||[]).reduce((v,[from,score])=>date>=from?score:v,a.score);
   const districts = SHELTER_AT.map(x=>({...AREAS[x.area],at:x.at}));
   // 避難所の、その日の被害区分と倍率
   const levelAt=(s,date)=>levelOf(scoreAt(AREAS[SHELTER_AT[s].area],date));
-  // 交換の取引（避難所 → 事業者。Memo に避難所の ID）は、19:00 に注文した翌朝、物資が届いたときに台帳に入る。倍率はその時点の被害で決まる
+  // 交換の取引（避難所 → 事業者）は、19:00 に注文した翌朝、物資が届いたときに台帳に入る。納品先の避難所は交換の取引の Memo の避難所ID で決め、
+  // 倍率はその取引が台帳に入った時点の被害で決まる。換金のときに市町村のサービスが Memo を確かめる（2026-12-10 ユーザー決定）
   const exchangeDate=x=>x.day+3;
   const rateOf=x=>levelAt(x.shelter,exchangeDate(x)).rate;
-  const cityBudget = 2000;                   // 市の自主財源（RLUSD）
-  // 子ども基金の寄付（20 RLUSD）。寄付者と市が署名する寄付の Batch で、基金の受け取り用が RLUSD を受け取り、同時に基金分 MPT を受け取る。
-  // 寄付者には返さない。換金されなかった分の RLUSD は基金の受け取り用に残る（spec/layers/03・2026-12-08）
-  const donationTotal = 20;
-  const deadlines = {discount:'12月6日 19:00', fundCash:'12月7日 終了時', cityCash:'12月8日 終了時'};
+  const cityBudget = D.cityBudget;           // 自主財源用に送る RLUSD（60）
+  // 子ども基金の寄付（2件。各 20 RLUSD、基金分 MPT 各 10）。寄付者と市が署名する寄付の Batch で、基金の受け取り用が RLUSD と基金分 MPT を受け取る。
+  // 寄付者には返さない。換金されなかった分の RLUSD は基金の受け取り用に残る（spec/layers/03）
+  const donations = D.donations;
+  const donatedRlusd = sum(donations.map(d=>d.rlusd));     // 40
+  const fundIssued = sum(donations.map(d=>d.fundMpt));     // 20
+  // 期限（03「期限」。4つ）。日時はこの画面のデモの日付に置いた仮の値。割引の受付の終わり ＜ 基金分の換金の締め切り、T2市 ＜ 市分の換金の締め切り
+  const deadlines = [
+    {key:'discount',name:'割引の受付の終わり',at:'12月6日 19:00',after:'以後のおむつは定価'},
+    {key:'fundCash',name:'基金分の換金の締め切り',at:'12月7日 終了時',after:'避難所に残った基金分の枠を Clawback。基金の受け取り用の未配分は発行用に返す'},
+    {key:'t2',name:'T2市',at:'12月6日（12月5日分の期限）',after:'最後の日の給付エスクローが失効し、使われなかった市分が給付用に戻る'},
+    {key:'cityCash',name:'市分の換金の締め切り',at:'12月8日 終了時',after:'避難所に残った市分を Clawback。市民の手元の残高は回収しない'}
+  ];
 
   const scenes = [
     {date:3, day:1},
@@ -67,36 +79,59 @@
     {date:5, day:3},
     {date:9, day:7}
   ];
-  const round2 = n => Math.round(n*100)/100;
   const lastStayDate = r => Number(r.until.match(/12月(\d+)日/)[1]);
-  const daysOf = r => Math.min(3,lastStayDate(r)-2);
-  // 市の合成記録。3日・4日の申告をもとに19時に発注。5日は申告のみ、9日は申告記録なし。
+  // 給付エスクローは12月3日〜5日の3日分まで（在所の期限が早い人はそこまで）
+  const daysOf = r => Math.max(0,Math.min(3,lastStayDate(r)-2));
+  // 市の合成記録。3日・4日・5日の申告をもとに19時に発注（翌朝に届いて交換・換金）。9日は申告記録なし。
+  // 佐藤一郎（C02）は一度も申告しない（給付の失効を見せるため。08）
   const dailyRequests = {
     3:Object.fromEntries(roster.filter(r=>r.order).map(r=>[r.id,r.order])),
-    4:{p1:{water:2,food:2},p3:{diaper:2,food:3},c1:{food:2},c2:{water:2},n1:{diaper:2}},
-    5:{p1:{water:2},p3:{diaper:1},c1:{food:2},n1:{water:1}}
+    4:{p1:{water:2,food:1},p3:{diaper:2,food:1},p5:{food:2},p6:{diaper:1,water:1}},
+    5:{p1:{water:2},p3:{diaper:1},p5:{water:1},p6:{food:1}}
   };
+  const residentsAt=(s,date)=>roster.filter(r=>r.shelter===s && date<=lastStayDate(r)).length;
+  // 給付用への補充（市分MPT。1回 D.grantRefill ＝ 6）。12月3日の受付の前に、その避難所で受け付ける人の給付（日数分）が入るまで補充する。
+  // 第一小学校は4人で10日分が要るので2回（12）、ほかは1回（6）。計 24 × 最大の倍率2 ＝ 48 ≤ 自主財源 60
+  const refillCount = SH.map((_,s)=>Math.ceil(sum(roster.filter(r=>r.shelter===s).map(r=>daysOf(r)*DAILY))/D.grantRefill));
+  const cityIssued = sum(refillCount)*D.grantRefill;
+
   function rosterAt(date){
     return people.map((person,id)=>({person,id,order:dailyRequests[date]?.[person.id]}))
       .filter(({person})=>date<=lastStayDate(person));
   }
 
-  // 1日目・2日目の19:00の発注を再現する（04の規則：基金は受付順に枠まで、本人の市分で払えない人は含めない、2者で等分し端数は交互）
-  const ledger = (() => {
-    const rows=[]; let turn=0;
-    const fundLeft=districts.map(()=>FUND_LIMIT);
-    [1,2].forEach(day=>{
-      districts.forEach((_,s)=>{
+  // 1〜3日目の19:00の発注を再現する（04の規則：基金は受付順に枠まで、本人の市分で払えない人は含めない、2者で等分し端数は交互）。
+  // 基金分の配分（03「基金分の配分」・08。Q22 はこの形で決着）：12月3日の受付の後、在所者数に比例して配る（1人 D.fundPerPerson ＝ 2）。
+  // 第一小学校4人 8・中央公民館1人 2・北部体育館1人 2 ＝ 12。残りの 8 は基金の受け取り用に残し、枠が減った避難所に、減った分を補充する（交換の翌朝）。
+  // 元になった寄付のIDは、基金の受け取り用の基金分MPTを古い寄付から順に使ったとみなして書く（表示のための約束）
+  const sim = (() => {
+    const rows=[], fundMoves=[], included={}; let turn=0;
+    const fundLeft=SH.map(()=>0);
+    let reserve=fundIssued;
+    const queue=donations.map(d=>({id:d.id,left:d.fundMpt}));
+    const take=amount=>{const ids=[];let a=amount;for(const q of queue){if(a<=0)break;const t=Math.min(q.left,a);if(t>0){q.left=round2(q.left-t);a=round2(a-t);ids.push(q.id)}}return ids};
+    const move=(date,s,kind,want)=>{const amount=round2(Math.min(want,reserve));if(amount<=0)return;
+      reserve=round2(reserve-amount);fundLeft[s]=round2(fundLeft[s]+amount);fundMoves.push({date,s,kind,amount,from:take(amount),residents:residentsAt(s,date)})};
+    SH.forEach((_,s)=>move(3,s,'配分',residentsAt(s,3)*D.fundPerPerson));
+    // 本人の手元の市分（完了した給付のうち、まだ使っていない額）。市町村の記録は12月3日から始まるので、共有データの balance（前日までの残り）は使わない
+    const held=Object.fromEntries(roster.map(r=>[r.id,0]));
+    [1,2,3].forEach(day=>{
+      const date=day+2, usedToday=SH.map(()=>0);
+      included[day]={};
+      SH.forEach((_,s)=>{
         const items={}, shares=[];
-        roster.filter(r=>r.shelter===s && dailyRequests[day+2][r.id] && day<=daysOf(r)).forEach(r=>{
-          const order=dailyRequests[day+2][r.id];
+        roster.filter(r=>r.shelter===s && dailyRequests[date]?.[r.id] && day<=daysOf(r)).forEach(r=>{
+          const order=dailyRequests[date][r.id];
           let fund=0, cost=0; const fundItems={};
           for(const [k,q] of Object.entries(order)){
             const c=q*ITEMS[k][1]; cost+=c;
-            if(FUND_ITEMS[k]){const f=Math.min(c*FUND_RATE,fundLeft[s]-fund);fundItems[k]=f;fund+=f}
+            if(FUND_ITEMS[k]){const f=round2(Math.max(0,Math.min(c*FUND_RATE,fundLeft[s]-fund)));fundItems[k]=f;fund+=f}
           }
-          if(cost-fund>DAILY)return;            // 本人の市分で払えない人の申告は含めない
-          fundLeft[s]-=fund;
+          const own=round2(cost-fund);
+          if(own>held[r.id]+DAILY)return;       // 本人の市分で払えない人の申告は含めない（その日の給付は失効する）
+          fundLeft[s]=round2(fundLeft[s]-fund); usedToday[s]=round2(usedToday[s]+fund);
+          held[r.id]=round2(held[r.id]+DAILY-own);
+          included[day][r.id]=own;
           shares.push({id:r.id,order,fundItems});
           for(const [k,q] of Object.entries(order))items[k]=(items[k]||0)+q;
         });
@@ -112,20 +147,22 @@
             const people={};
             mine.forEach(u=>{people[u.id]=round2((people[u.id]||0)+ITEMS[k][1]-u.fund)});
             const fund=round2(mine.reduce((t,u)=>t+u.fund,0));
-            rows.push({id:'12'+String(day+2).padStart(2,'0')+'-'+(s+1)+'XY'[v],day,shelter:s,vendor:v,item:k,qty,
-              fund,city:round2(qty*ITEMS[k][1]-fund),people,served:mine.filter(u=>u.fund>0).map(u=>day+'-'+u.id)});
+            // id は配達ID（発注日＋避難所＋事業者）。交換の Batch と市民の代金の Payment の Memo に入る
+            rows.push({id:'D-12'+String(date).padStart(2,'0')+'-'+(s+1)+'XY'[v],day,shelter:s,vendor:v,item:k,qty,
+              fund,city:round2(qty*ITEMS[k][1]-fund),people,served:[...new Set(mine.filter(u=>u.fund>0).map(u=>day+'-'+u.id))]});
           });
         }
       });
+      // 交換の翌朝：枠が減った避難所に、減った分を補充する。割引の受付の終わり（12月6日）の後に発注はないので、3日目の分は補充しない
+      if(day<3)SH.forEach((_,s)=>{if(usedToday[s]>0)move(date+1,s,'補充',usedToday[s])});
     });
-    return rows;
+    return {rows,fundMoves,included};
   })();
+  const ledger = sim.rows;
 
-  const people=roster.map(r=>({...r,
-    daily:Array.from({length:daysOf(r)},(_,i)=>round2(ledger.filter(x=>x.day===i+1).reduce((a,x)=>a+(x.people[r.id]||0),0))),
-    }));
+  const people=roster.map(r=>({...r}));
 
-  // 「本日」は実際の今日ではなく、デモの場面の日付（避難所・避難者アプリと同じく、デモの時間で動かす。2026-12-07 ユーザー指示）
+  // 「本日」は実際の今日ではなく、デモの場面の日付（避難所・受益者アプリと同じく、デモの時間で動かす。2026-12-07 ユーザー指示）
   // 場面を押すとその日が本日になる。表示日の欄で別の日を選ぶと、本日から見た過去・予定日の記録を見る
   const sceneDates=scenes.map(scene=>'2026-12-'+String(scene.date).padStart(2,'0'));
   const dateInput=document.querySelector('#view-date');
@@ -147,15 +184,14 @@
   const content = document.querySelector('#content');
   const menu = document.querySelector('#menu');
   const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const fmt = n => n.toLocaleString('ja-JP',{maximumFractionDigits:2});
-  const sum = values => values.reduce((a,b)=>a+b,0);
   const note = text => '<p class="note">'+text+'</p>';
   const section = (title,body) => '<section class="section"><div class="section-head"><h2>'+title+'</h2></div><div class="section-body">'+body+'</div></section>';
   const link = (route,label) => '<a href="#'+route+'">'+label+'</a>';
   // hidden：見出しを画面には出さず、読み上げとフォーカスの行き先には残す
   const header = (title,sub='',hidden=false) => '<header class="page-head'+(hidden?' visually-hidden':'')+'"><div><h1 tabindex="-1">'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div></header>';
-  const facts = items => '<dl class="summary facts">'+items.map(([label,n,unit,detail=''])=>'<div class="card stat"><dt>'+label+'</dt><dd>'+(detail?'<span class="grant-total">':'')+fmt(n)+'<small>'+unit+'</small>'+(detail?'</span>':'')+detail+'</dd></div>').join('')+'</dl>';
-  const rateLabel = x => rateOf(x).toFixed(1)+'倍';
+  // value は表示する文字（額は fmt、人数・件数はそのまま）
+  const facts = items => '<dl class="summary facts">'+items.map(([label,value,unit,detail=''])=>'<div class="card stat"><dt>'+label+'</dt><dd>'+(detail?'<span class="grant-total">':'')+value+'<small>'+unit+'</small>'+(detail?'</span>':'')+detail+'</dd></div>').join('')+'</dl>';
+  const rateLabel = x => rateText(rateOf(x));
   // lg：行ごとのトランザクション（「台帳の記録」の列。デモ用の操作で表示したときだけ見える。shared/ledger.js）
   // names：英語表示のときだけ折り返してよい名前の列（避難所名など。英訳は語の切れ目で折り返せる。和文の短い値は折り返さない）
   function table(columns,rows,numeric=[],layout='',lg=null,names=[]) {
@@ -167,46 +203,80 @@
     const tdAttr = (i,v) => { const c=[numeric.includes(i)?'n':'',short(v)?'nw':'',names.includes(i)?'name':''].filter(Boolean).join(' '); return c?' class="'+c+'"':''; };
     return '<div class="table-wrap"><table class="'+layout+'"><thead><tr>'+columns.map((v,i)=>'<th scope="col"'+attr(i)+'>'+v+'</th>').join('')+lgHead+'</tr></thead><tbody>'+rows.map((row,r)=>'<tr>'+row.map((v,i)=>'<td'+tdAttr(i,v)+'>'+v+'</td>').join('')+lgCell(r)+'</tr>').join('')+'</tbody></table></div>';
   }
-  // 市分の給付エスクローを1日ずつ数える。
+  // 市分の給付エスクローを1日ずつ数える。その日の発注に申告が含まれた人の分は 19:00 に完了（EscrowFinish）、含まれなかった分は期限の後に失効する
   function grants(p) {
-    return p.daily.map((spent,i)=>{
-      const day = i + 1;
-      const closed = day < scenes[stage].day;
-      const used = closed ? spent : 0;
-      return {label:day+'日目',day,amount:DAILY,used,
-        state:closed ? used?'完了':'失効' : day > scenes[stage].day?'開始前':'利用可能'};
+    const now=scenes[stage].day;
+    return Array.from({length:daysOf(p)},(_,i)=>{
+      const day=i+1, closed=day<now, own=sim.included[day]?.[p.id];
+      const done=closed && own!==undefined;
+      return {label:'12月'+(day+2)+'日分',day,amount:DAILY,used:done?own:0,
+        state:closed ? done?'完了':'失効' : day>now?'開始前':'利用可能'};
     });
   }
   function totals(rows) {
     const amount=sum(rows.map(x=>x.amount)), used=sum(rows.map(x=>x.used));
     const expired=sum(rows.filter(x=>x.state==='失効').map(x=>x.amount));
     const pending=sum(rows.filter(x=>x.state==='開始前'||x.state==='利用可能').map(x=>x.amount));
-    // 受け取った後に使われなかった残高（手元の残高）は回収しない。被災者に返還を求めないため（spec/layers/03・2026-12-08）
-    return {amount,used,expired,pending,held:round2(amount-used-expired-pending)};
+    // 受け取った後に使われなかった残高（手元の残高）は回収しない。被災者に返還を求めないため（spec/layers/03）
+    return {amount:round2(amount),used:round2(used),expired:round2(expired),pending:round2(pending),held:round2(amount-used-expired-pending)};
   }
   // 19:00に発注した分は翌日に届き、受け取った日に事業者が換金する。表示日より前の発注分はすべて換金済み
   const ordered = () => ledger.filter(x=>x.day<scenes[stage].day);
   const cashed = ordered;
   const paidDate = day => '12月'+(day+3)+'日';
   const inPeriod = rows => paymentPeriod==='daily'?rows.filter(row=>exchangeDate(row)===scenes[stage].date):rows;
-  const paidOf = rows => round2(sum(rows.map(x=>(x.city+x.fund)*rateOf(x))));
   const fundPaidOf = rows => round2(sum(rows.map(x=>x.fund*rateOf(x))));
   const cityPaidOf = rows => round2(sum(rows.map(x=>x.city*rateOf(x))));
+  const paidOf = rows => round2(fundPaidOf(rows)+cityPaidOf(rows));
   function payout(rows) {
     return {city:round2(sum(rows.map(x=>x.city))),fund:round2(sum(rows.map(x=>x.fund))),
       cityPaid:cityPaidOf(rows),fundPaid:fundPaidOf(rows),paid:paidOf(rows)};
   }
   // ---------- 台帳の記録（「台帳の記録を表示する」のときだけ出す。shared/ledger.js） ----------
   // from → to はお金・証明が動く向き、by は実際に送る人
-  const ACC={issuer:'市の発行用',city:'市の自主財源用',fund:'基金の受け取り用',keeper:'キーパー',donor:'寄付者の寄付用'};
+  const ACC={issuer:'市の発行用',city:'市の自主財源用',fund:'基金の受け取り用',keeper:'キーパー',donor:'寄付者の寄付用',grant:s=>SH[s].name+'の給付用'};
+  const afterFundDeadline=()=>stage===3, afterCityDeadline=()=>stage===3;
   // 子ども基金：事業者に払った額と、基金の受け取り用に残った額。締め切りの後も残りは寄付者に返さず、基金の受け取り用に残る
   function donation() {
     const paid=fundPaidOf(cashed());
-    return {paid,remaining:round2(donationTotal-paid),after:stage===3};
+    return {paid,remaining:round2(donatedRlusd-paid),after:afterFundDeadline()};
   }
-  // 避難所ごとの基金分の枠：配分（固定。配分の規則は Q22 で相談中）・使った額・残り。基金分の換金の締め切りの後は、残りを Clawback で回収する
-  const fundShelters=()=>initialPartners.filter(p=>p.role==='避難所').map((f,i)=>{const used=round2(sum(ordered().filter(x=>x.shelter===i).map(x=>x.fund)));
-    return {name:f.name,allotted:FUND_LIMIT,used,left:round2(FUND_LIMIT-used)}});
+  // 表示日までの配分・補充
+  const fundMovesNow=()=>sim.fundMoves.filter(m=>m.date<=scenes[stage].date);
+  // 避難所ごとの基金分の枠：配分・補充・使った額・残り。基金分の換金の締め切りの後は、残りを Clawback で回収する
+  const fundShelters=()=>initialPartners.filter(p=>p.role==='避難所').map((f,i)=>{
+    const moves=fundMovesNow().filter(m=>m.s===i);
+    const allotted=round2(sum(moves.filter(m=>m.kind==='配分').map(m=>m.amount)));
+    const refilled=round2(sum(moves.filter(m=>m.kind==='補充').map(m=>m.amount)));
+    const used=round2(sum(ordered().filter(x=>x.shelter===i).map(x=>x.fund)));
+    const first=moves.find(m=>m.kind==='配分');
+    return {name:f.name,residents:first?first.residents:0,allotted,refilled,used,left:round2(allotted+refilled-used),moves}});
+  // 基金の受け取り用にまだ配分していない基金分MPT（補充の残り）。締め切りの後は発行用に返す（Payment）
+  const fundReserve=()=>round2(fundIssued-sum(fundMovesNow().map(m=>m.amount)));
+  // 避難所に残った市分：市民から集めた代金は、同じ配達の交換で事業者に払うので、デモでは残らない（0）。締め切りの後に残っていれば Clawback する
+  const shelterCity=s=>round2(sum(ordered().filter(x=>x.shelter===s).map(x=>sum(Object.values(x.people))-x.city)));
+  // 避難所ごとの給付用：補充・給付エスクローに入れた額・失効で戻った額・残高
+  function grantAccounts(){
+    return SH.map((sh,s)=>{
+      const mine=people.filter(p=>p.shelter===s);
+      const refilled=refillCount[s]*D.grantRefill;
+      const escrowed=round2(sum(mine.map(p=>daysOf(p)*DAILY)));
+      const returned=round2(sum(mine.map(p=>totals(grants(p)).expired)));
+      return {s,name:sh.name,refills:refillCount[s],refilled,escrowed,returned,balance:round2(refilled-escrowed+returned)};
+    });
+  }
+  // 発行上限の余裕（03「発行上限」）：裏付けの残高 −（未換金の MPT × 最大の倍率 2）。あと出せる MPT は余裕 ÷ 2
+  function issueRoom(){
+    const done=cashed(), o=payout(done);
+    const fundClosed=afterFundDeadline();
+    const fundBack=fundClosed?round2(sum(fundShelters().map(f=>f.left))+fundReserve()):0;   // Clawback と発行用への返却
+    const cityBack=afterCityDeadline()?round2(sum(SH.map((_,s)=>shelterCity(s)))):0;
+    const row=(name,backing,outstanding)=>{const need=round2(outstanding*MAX_RATE),room=round2(backing-need);return {name,backing,outstanding,need,room,more:round2(Math.max(0,room)/MAX_RATE)}};
+    return [
+      row('市分MPT（自主財源用）',round2(cityBudget-o.cityPaid),round2(cityIssued-o.city-cityBack)),
+      row('基金分MPT（基金の受け取り用）',round2(donatedRlusd-o.fundPaid),round2(fundIssued-o.fund-fundBack))
+    ];
+  }
   function usableAmount(rows) {
     if(stage===3)return 0;
     return sum(rows.filter(g=>g.state==='利用可能').map(g=>g.amount))+totals(rows).held;
@@ -215,10 +285,19 @@
     const periodButton=(period,label)=>'<button type="button" data-period="'+period+'" aria-pressed="'+(paymentPeriod===period)+'">'+label+'</button>';
     const periods='<div class="payment-periods" role="group" aria-label="支払いの集計期間">'+
       periodButton('cumulative','累計')+periodButton('daily','表示日分')+'</div>';
-    const expiryLink=stage===3?link('expiry','未受取の給付と基金の回収額を見る'):'';
+    const expiryLink=stage===3?link('expiry','未受取の給付と回収額を見る'):'';
     const cumulative=cashed();
     const rows=inPeriod(cumulative);
-    return header(views.overview,'',true)+section('財源から事業者への支払い',periods+paymentFlow(cumulative,rows)+expiryLink)+rateMap();
+    return header(views.overview,'',true)+section('財源から事業者への支払い',periods+paymentFlow(cumulative,rows)+expiryLink)+rateBreakdown(rows)+rateMap();
+  }
+  // 倍率別の内訳（03「画面への影響」）：換金で払った額を、適用した倍率（1・1.5・2）ごと、財源ごとに分ける。期間は流れの図と同じ（累計／表示日分）
+  function rateBreakdown(rows){
+    if(!rows.length)return '';
+    const body=D.levels.map(([level,,rate])=>{const r=rows.filter(x=>rateOf(x)===rate),city=cityPaidOf(r),fund=fundPaidOf(r);
+      return ['被害'+level+'の避難所の分（'+rateText(rate)+'）',fmt(city),fmt(fund),fmt(round2(city+fund))]});
+    const city=cityPaidOf(rows), fund=fundPaidOf(rows);
+    return section('倍率別の支払額（'+(paymentPeriod==='daily'?'表示日分':'累計')+'）',
+      table(['適用した倍率','市の自主財源（RLUSD）','子ども基金（RLUSD）','合計（RLUSD）'],[...body,['合計',fmt(city),fmt(fund),fmt(round2(city+fund))]],[1,2,3],'shelter-balances'));
   }
   function rosterView(id) {
     const items=Object.entries(ITEMS);
@@ -254,8 +333,8 @@
   function residents(id) {
     const p=people[id], g=grants(p), t=totals(g);
     return link('roster/'+p.shelter,'在所者と希望用品に戻る')+header(p.name+'さんの給付','受付場所　'+shelters()[p.shelter].name+' ／ 在所の期限　'+p.until)+
-      facts([['今、注文に使える給付額',usableAmount(g),'MPT']])+
-      section('給付ごとの記録',table(['対象','給付額（MPT）','状態','使用額（MPT）'],g.map(x=>[x.label,x.amount,x.state,fmt(x.used)]),[1,3],'grant-columns'))+
+      facts([['今、注文に使える給付額',fmt(usableAmount(g)),'MPT']])+
+      section('給付ごとの記録',table(['対象','給付額（MPT）','状態','使用額（MPT）'],g.map(x=>[x.label,fmt(x.amount),x.state,fmt(x.used)]),[1,3],'grant-columns'))+
       section('手元に残った給付',table(['残高（MPT）'],[[fmt(t.held)]],[0]));
   }
   // 地区の被害の地図：地区の色＝被害区分（被害スコアから）。丸の印＝避難所で、ある地区の区分がその避難所の換金倍率になる。
@@ -269,7 +348,7 @@
     return [(lng+180)/360*n,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n]};
   const MAP_O=(([x,y])=>[x-MAP_W/2,y-MAP_H/2])(world(MAP_CENTER));
   const toMap=ll=>{const [x,y]=world(ll);return [x-MAP_O[0],y-MAP_O[1]]};
-  const LV={なし:'none',中:'mid',大:'big'};
+  const LV={小:'none',中:'mid',大:'big'};
   // 被害スコアの数字は出さず、区分の言葉で示す（2026-12-08 ユーザー指摘「31 や 63 がぱっと分からない」）。倍率を決めるのは区分
   const damageLabel=score=>'被害'+levelOf(score).level;
   // タイルは1枚の canvas に並べてから、全体をぼかして描く。タイルの中の小さな文字（川や道路の名前）を読めなくし、実在の場所に見えにくくするため
@@ -302,7 +381,7 @@
     // 倍率は地区の被害区分で決まるので、避難所のない地区にも出す。避難所の印には名前だけを添える
     const labels=AREAS.map(a=>{
       const c=a.label||centerOf(a.area), score=scoreAt(a,date), lv=levelOf(score);
-      return '<span class="area-label" style="'+pos(c)+'"><span>'+a.name+'</span><b>'+damageLabel(score)+'<span class="num">'+lv.rate.toFixed(1)+'倍</span></b></span>';
+      return '<span class="area-label" style="'+pos(c)+'"><span>'+a.name+'</span><b>'+damageLabel(score)+'<span class="num">'+rateText(lv.rate)+'</span></b></span>';
     }).join('');
     const pins=districts.map((d,s)=>{const f=shelters()[s];return f?'<a class="map-pin" href="#roster/'+s+'" style="'+pos(d.at)+'">'+escape(f.name)+'</a>':''}).join('');
     return section('地区の被害と換金倍率 <time class="map-as-of" datetime="'+selectedDate+'">12月'+date+'日時点</time>','<figure class="rate-map"><div class="map-canvas"><canvas class="map-tiles" width="'+MAP_W+'" height="'+MAP_H+'" aria-hidden="true"></canvas>'+svg+labels+pins+'</div>'+
@@ -342,28 +421,41 @@
     return '<figure class="card split-figure '+extraClass+'"><figcaption><span>'+label+'</span>'+value(total)+'</figcaption>'+
       '<ul>'+branches.map(([name,n])=>'<li><span>'+name+'</span>'+value(n)+'</li>').join('')+'</ul></figure>';
   }
+  // 寄付者向けの節（03「画面への影響」・08 の場面9）：寄付の一覧（寄付の Batch ごと）・配分の一覧（避難所ごとの額と在所者数）・
+  // 基金分の支払い先（避難所・事業者・品目・配達ID・倍率込みの額）・何人の申告に使われたか・基金の受け取り用に残った額
   function donors() {
-    const d=donation(), fs=fundShelters();
+    const d=donation(), fs=fundShelters(), reserve=fundReserve();
     const uses=ordered().filter(x=>x.fund>0);
-    const issued=FUND_LIMIT*fs.length;
-    const useLg=uses.map(x=>[{t:'Payment',from:escape(shelters()[x.shelter].name),to:vendors[x.vendor],by:'受け取りの交換の Batch'},
+    const served=[...new Set(uses.flatMap(x=>x.served))];
+    const servedPeople=new Set(served.map(k=>k.split('-')[1])).size;
+    const useLg=uses.map(x=>[{t:'Payment',from:escape(shelters()[x.shelter].name),to:vendors[x.vendor],by:'交換の Batch（Memo に配達ID・避難所ID）'},
       {t:'Payment',from:vendors[x.vendor],to:ACC.issuer,by:'換金の Batch（'+paidDate(x.day)+'）で返却'},
       {t:'Payment',from:ACC.fund,to:vendors[x.vendor],by:'基金分 × 倍率'}]);
-    const totalsRow=['市内合計',fmt(issued),fmt(sum(fs.map(f=>f.used))),fmt(sum(fs.map(f=>f.left)))];
+    const donationRows=donations.map(x=>[x.id,'12月3日',fmt(x.rlusd),fmt(x.fundMpt)]);
+    const donationLg=donations.map(x=>[{t:'Payment',from:ACC.donor,to:ACC.fund,by:'寄付の Batch '+x.id+'（寄付者と市が署名）'},
+      {t:'Payment',from:ACC.issuer,to:ACC.fund,by:'同じ Batch で基金分MPTを発行（Memo に寄付ID・diaper・割引率）'}]);
+    const after=d.after;
+    const allocated=round2(sum(fs.map(f=>f.allotted+f.refilled)));
+    const allocationRows=[...fs.map(f=>[escape(f.name),String(f.residents),fmt(f.allotted),fmt(f.refilled),fmt(f.used),fmt(f.left),[...new Set(f.moves.flatMap(m=>m.from))].join('・')||'—']),
+      ['基金の受け取り用（未配分）','—','—','—','—',fmt(reserve),'—'],
+      ['合計',String(sum(fs.map(f=>f.residents))),fmt(sum(fs.map(f=>f.allotted))),fmt(sum(fs.map(f=>f.refilled))),fmt(sum(fs.map(f=>f.used))),fmt(round2(sum(fs.map(f=>f.left))+reserve)),'']];
+    const allocationLg=[...fs.map(f=>[...f.moves.map(m=>({t:'Payment',from:ACC.fund,to:escape(f.name),by:(m.kind==='配分'?'配分（在所者 '+m.residents+'人 × '+fmt(D.fundPerPerson)+'）':'補充（12月'+m.date+'日。減った分）')+'。Memo に元の寄付 '+m.from.join('・')})),
+        ...(after&&f.left?[{t:'Clawback',from:escape(f.name),to:ACC.issuer,by:'基金分の換金の締め切りの後。市のサービスが送る'}]:[])]),
+      after&&reserve?[{t:'Payment',from:ACC.fund,to:ACC.issuer,by:'配分していない基金分MPTを返す（締め切りの後）'}]:[],[]];
     return header(views.donors,'子ども基金の寄付で、おむつ代の半分を補助')+
-      splitFigure('子ども基金からの寄付',donationTotal,'RLUSD',[['事業者に支払った額',d.paid],['寄付の残額',d.remaining]])+
-      section('A市が避難所に配ったおむつ割引枠',splitFigure('避難所に配った額',issued,'MPT',[['割引に使った額',sum(fs.map(f=>f.used))],[d.after?'未使用で回収した額':'避難所に残っている額',sum(fs.map(f=>f.left))]])+
-        '<details class="allocation-detail"><summary>避難所別の内訳</summary>'+table(['避難所','配った枠（MPT）','割引に使った分（MPT）',d.after?'回収した分（MPT）':'残りの枠（MPT）'],
-        [...fs.map(f=>[escape(f.name),fmt(f.allotted),fmt(f.used),fmt(f.left)]),totalsRow],[1,2,3],'shelter-balances',
-        [...fs.map(f=>[{t:'Payment',from:ACC.fund,to:escape(f.name),by:'おむつ割引枠の配分'},...(d.after&&f.left?[{t:'Clawback',from:escape(f.name),to:ACC.issuer,by:'残った枠を回収'}]:[])]),
-          [{t:'Payment',from:ACC.donor,to:ACC.fund,by:'寄付の Batch（寄付者と市が署名）'},
-           {t:'Payment',from:ACC.issuer,to:ACC.fund,by:'同じ寄付の Batch で発行'}]],[0])+'</details>')+
-      section('おむつ割引を使った購入',uses.length?table(['購入ID','避難所','事業者','品目','割引に使った分（MPT）','換金倍率','寄付からの支払額（RLUSD）'],
-        uses.map(x=>[x.id,escape(shelters()[x.shelter].name),vendors[x.vendor],ITEMS[x.item][0]+' × '+x.qty,fmt(x.fund),rateLabel(x),fmt(round2(x.fund*rateOf(x)))]),[4,5,6],'purchase-columns',useLg,[1]):note('基金を使った購入なし'));
+      splitFigure('子ども基金からの寄付（'+donations.length+'件）',donatedRlusd,'RLUSD',[['事業者に支払った額',d.paid],['基金の受け取り用に残っている額',d.remaining]])+
+      section('寄付の一覧',table(['寄付ID','日付','寄付（RLUSD）','基金分MPT'],[...donationRows,['合計','',fmt(donatedRlusd),fmt(fundIssued)]],[2,3],'shelter-balances',[...donationLg,[]])+
+        note('基金分MPTは最大の倍率 '+rateText(MAX_RATE)+' で見積もって発行する（寄付 '+fmt(donations[0].rlusd)+' ÷ '+MAX_RATE+' ＝ '+fmt(donations[0].fundMpt)+'）。寄付者には返さない。'))+
+      section('避難所への配分（在所者数に比例）',table(['避難所','在所者数（配分時・人）','配分（MPT）','補充（MPT）','割引に使った分（MPT）',after?'回収・返却した分（MPT）':'残り（MPT）','元の寄付'],
+        allocationRows,[1,2,3,4,5],'shelter-balances',allocationLg,[0])+
+        note('在所者1人あたり '+fmt(D.fundPerPerson)+' MPT を配り、残りは基金の受け取り用に置いて、枠が減った避難所に減った分を補充する。'))+
+      section('基金分の支払い先',uses.length?table(['配達ID','避難所','事業者','品目','基金分（MPT）','換金倍率','寄付からの支払額（RLUSD）','割引した申告（人）'],
+        uses.map(x=>[x.id,escape(shelters()[x.shelter].name),vendors[x.vendor],ITEMS[x.item][0]+' × '+x.qty,fmt(x.fund),rateLabel(x),fmt(round2(x.fund*rateOf(x))),String(new Set(x.served.map(k=>k.split('-')[1])).size)]),[4,5,6,7],'purchase-columns',useLg,[1])+
+        note('割引が効いた申告：延べ '+served.length+' 件（'+servedPeople+' 人）'):note('基金を使った購入なし'));
   }
   // 被害に応じた支払い（2026-12-08 ユーザーと決定）：出どころ → A市（避難所ごとの内訳 × 倍率）→ 事業者 の1枚の図。
   // 実際の送金は A市の口座から事業者へ。避難所はお金を通さないので、帯は避難所に入れず、A市の箱に出し入れする（2026-12-08 ユーザー指摘「避難所から RLUSD が流れるっぽい」）。
-  // 避難所は A市の箱の中の内訳（「○○の分」。根拠は換金の取引の Memo の避難所の ID）。帯の出入りの位置を内訳の行の高さにそろえ、どの避難所の分かを追えるようにする。
+  // 避難所は A市の箱の中の内訳（「○○の分」。根拠は交換の取引の Memo の避難所ID。換金のときに市町村のサービスが確かめる）。帯の出入りの位置を内訳の行の高さにそろえ、どの避難所の分かを追えるようにする。
   // 帯の太さはどこでも実際に払った RLUSD（単位を途中で変えると太さを比べられないため）。帯の色は出どころ（子ども基金／市の自主財源）。
   // 内訳の行は被害区分ごと（なし・中・大の最大3行）。日付ごとにすると、避難の日数だけ行が増えるため（同日 ユーザー指摘）。日ごとの内訳は「注文と換金支払い」の表で見る。
   // 「上乗せ」は仕様書ではやめた居住による上乗せ給付の言葉なので使わない（2026-12-08 ユーザー指摘）
@@ -371,7 +463,7 @@
     const fundPaid=fundPaidOf(rows), cityPaid=cityPaidOf(rows);
     const figure='<figure class="payment-flow card">';
     const sources=[
-      {src:'fund',name:'子ども基金',budget:donationTotal,spent:fundPaidOf(cumulative),paid:fundPaid},
+      {src:'fund',name:'子ども基金',budget:donatedRlusd,spent:fundPaidOf(cumulative),paid:fundPaid},
       {src:'city',name:'市の自主財源',budget:cityBudget,spent:cityPaidOf(cumulative),paid:cityPaid}
     ];
     const sourceBudget=o=>{
@@ -416,7 +508,7 @@
       paths.join('')+bars.join('')+'</svg>';
     const srcLabels=sources.map((o,i)=>at(srcTop[i]+o.paid*scale/2,'flow-source '+o.src,sourceBudget(o)));
     // 避難所の行：名前と支払額／被害区分の印・区分・倍率と増えた分／物資代と増えた分の横棒。横棒の縮尺は全避難所で共通
-    // 期間中に区分が変わった避難所は「被害中→大」と書き、倍率は1つに決まらないので出さない。日数は出さない（日が経っても行が増えない）
+    // 期間中に区分が変わった避難所は、区分ごとに倍率と日数を並べる（例：被害中 1.5倍 2日・被害大 2倍 1日）
     const maxPaid=Math.max(...nodes.map(n=>n.paid));
     const items=nodes.map(n=>{
       // 被害区分ごとに、換金した日数をまとめる（区分は換金した日のもの）。区分は3つしかないので、何日続いても、何度変わっても最大3つ。
@@ -428,9 +520,9 @@
         if(!groups.has(level))groups.set(level,{rate,days:new Set()});
         groups.get(level).days.add(date);
       }
-      const levels=['なし','中','大'].filter(level=>groups.has(level)).map(level=>{
+      const levels=LEVELS.filter(level=>groups.has(level)).map(level=>{
         const {rate,days}=groups.get(level);
-        return '<span class="flow-level"><i class="d-'+LV[level]+'"></i><span>被害'+level+'</span><b>'+rate.toFixed(1)+'倍</b><span>'+days.size+'日</span></span>';
+        return '<span class="flow-level"><i class="d-'+LV[level]+'"></i><span>被害'+level+'</span><b>'+rateText(rate)+'</b><span>'+days.size+'日</span></span>';
       }).join('');
       return '<li>'+link('roster/'+n.s,escape(n.name))+
         '<strong class="flow-location-total">'+fmt(n.paid)+' <small>RLUSD</small></strong>'+
@@ -449,36 +541,59 @@
     const {day}=scenes[stage];
     const closed=all.filter(g=>g.day<day);
     const returned=totals(closed).expired;
-    const base=sum(closed.map(g=>g.amount));
+    const base=round2(sum(closed.map(g=>g.amount)));
     const end=closed.length?Math.max(...closed.map(g=>g.day))+2:null;
     const period=end===null?'精算済みの日の給付はまだありません':end===3?'12月3日に市が用意した基本分':'12月3日〜'+end+'日に市が用意した基本分';
     const credited=closed.filter(g=>g.state==='完了');
     const summary=splitFigure(period,base,'MPT',[
-      ['注文に含まれた人への給付（延べ'+credited.length+'人分）',base-returned],['注文に含まれず避難所に戻った額',returned]
+      ['注文に含まれた人への給付（延べ'+credited.length+'人分）',round2(base-returned)],['注文に含まれず給付用に戻った額',returned]
     ],'return-result');
     const days=[...new Set(all.filter(g=>g.day<=day).map(g=>g.day))].sort((a,b)=>a-b);
     const history=days.map(n=>{
       const grantsForDay=all.filter(g=>g.day===n);
       const settled=n<day;
-      const total=sum(grantsForDay.map(g=>g.amount));
+      const total=round2(sum(grantsForDay.map(g=>g.amount)));
       const back=totals(grantsForDay).expired;
-      return ['12月'+(n+2)+'日分',fmt(total),settled?fmt(total-back):'受付中',settled?fmt(sum(grantsForDay.map(g=>g.used))):'未確定',settled?fmt(back):'未確定'];
+      return ['12月'+(n+2)+'日分',fmt(total),settled?fmt(round2(total-back)):'受付中',settled?fmt(round2(sum(grantsForDay.map(g=>g.used)))):'未確定',settled?fmt(back):'未確定'];
     });
+    // 失効の EscrowCancel は、権限のない別アカウントのキーパーが送る（03「キーパーとClawback」）
     const returnLedger=days.map(n=>closed.some(g=>g.day===n && g.state==='失効')?
-      [{t:'EscrowCancel',from:'未受取の基本分',to:'各避難所の給付用',by:'猶予期間後の返還'}]:[]);
-    const balances=fundShelters();
-    const after=stage===3;
-    const left=sum(balances.map(f=>f.left));
+      [{t:'EscrowCancel',from:'期限切れの給付エスクロー',to:'各避難所の給付用',by:ACC.keeper+'が送る（猶予の後）'}]:[]);
+    // 発行上限の余裕（最大の倍率で見積もる）
+    const room=issueRoom();
+    const roomRows=room.map(r=>[r.name,fmt(r.backing),fmt(r.outstanding),fmt(r.need),fmt(r.room),fmt(r.more)]);
+    // 避難所ごとの給付用
+    const accounts=grantAccounts();
+    const accountRows=[...accounts.map(a=>[escape(a.name),fmt(a.refilled),fmt(a.escrowed),fmt(a.returned),fmt(a.balance)]),
+      ['合計',...['refilled','escrowed','returned','balance'].map(k=>fmt(round2(sum(accounts.map(a=>a[k])))))]];
+    const accountLg=[...accounts.map(a=>[
+      ...Array.from({length:a.refills},()=>({t:'Payment',from:ACC.issuer,to:ACC.grant(a.s),by:'補充 '+fmt(D.grantRefill)+'（市のサービスが発行上限を確かめて送る）'})),
+      {t:'EscrowCreate',from:ACC.grant(a.s),to:'在所者',by:'受付の Batch（受付端末が委任で送る。1日1本）'},
+      ...(a.returned?[{t:'EscrowCancel',from:'期限切れの給付エスクロー',to:ACC.grant(a.s),by:ACC.keeper+'が送る'}]:[])]),[]];
+    // 期限（4つ）と回収
+    const fundAfter=afterFundDeadline(), cityAfter=afterCityDeadline();
+    const deadlineLg=deadlines.map(x=>x.key==='fundCash'?[{t:'Clawback',from:'各避難所',to:ACC.issuer,by:'基金分の残った枠'},{t:'Payment',from:ACC.fund,to:ACC.issuer,by:'未配分の基金分MPTを返す'}]
+      :x.key==='t2'?[{t:'EscrowCancel',from:'最後の日の給付エスクロー',to:'各避難所の給付用',by:ACC.keeper+'が送る'}]
+      :x.key==='cityCash'?[{t:'Clawback',from:'各避難所',to:ACC.issuer,by:'避難所に残った市分'}]:[]);
+    const fs=fundShelters(), reserve=fundReserve();
+    const cityLeft=SH.map((_,s)=>shelterCity(s));
+    const clawRows=[...fs.map((f,s)=>[escape(f.name),fmt(f.left),fmt(cityLeft[s])]),
+      ['基金の受け取り用（未配分）',fmt(reserve),'—'],
+      ['合計',fmt(round2(sum(fs.map(f=>f.left))+reserve)),fmt(round2(sum(cityLeft)))]];
+    const clawLg=[...fs.map((f,s)=>[...(fundAfter&&f.left?[{t:'Clawback',from:escape(f.name),to:ACC.issuer,by:'基金分の枠（市のサービスが送る）'}]:[]),
+        ...(cityAfter&&cityLeft[s]?[{t:'Clawback',from:escape(f.name),to:ACC.issuer,by:'市分の残高（市のサービスが送る）'}]:[])]),
+      fundAfter&&reserve?[{t:'Payment',from:ACC.fund,to:ACC.issuer,by:'配分していない基金分MPTを返す'}]:[],[]];
     return header(views.expiry)+summary+
-      section('日別の基本分（市内合計・MPT）',table(['給付の対象日','市が用意した額','注文に含まれた人への給付','うち物資代に使った額','避難所に戻った額'],history,[1,2,3,4],'',returnLedger)+
-        note('19時の発注に含まれなかった基本分は、その日の終了後、猶予期間を過ぎると避難所の給付用口座に戻ります。')+
-        note('受取済みの基本分のうち、使わなかった額は本人のウォレットに残ります。'))+
-      section('割引と換金の締め切り',table(['締め切り','対象'],[
-        [deadlines.discount,'避難所がおむつを割引価格で注文'],
-        [deadlines.fundCash,'事業者が子ども基金分を換金'],
-        [deadlines.cityCash,'事業者が市の基本分を換金']
-      ],[])+note('<span>'+(after?'おむつ割引枠の回収済み額':'おむつ割引枠の回収予定額')+'</span>　'+fmt(left)+' MPT'));
-
+      section('日別の基本分（市内合計・MPT）',table(['給付の対象日','市が用意した額','注文に含まれた人への給付','うち物資代に使った額','給付用に戻った額'],history,[1,2,3,4],'',returnLedger)+
+        note('19時の発注に含まれなかった基本分は、その日の終了後、猶予期間を過ぎるとキーパーが失効させ、避難所の給付用に戻ります。')+
+        note('受取済みの基本分のうち、使わなかった額は本人の残高に残ります（回収しない）。'))+
+      section('発行上限の余裕（最大の倍率 '+rateText(MAX_RATE)+' で見積もり）',table(['MPT（裏付けの口座）','裏付けの残高（RLUSD）','未換金のMPT','未換金 × '+MAX_RATE+'（RLUSD）','余裕（RLUSD）','あと発行できるMPT'],roomRows,[1,2,3,4,5],'limit-columns')+
+        note('未換金には、給付用の残高・給付エスクロー・市民・避難所・事業者の残高と、基金の受け取り用がまだ配分していない基金分MPTを含める。'))+
+      section('避難所ごとの給付用（市分MPT）',table(['給付用','補充した額','給付エスクローに入れた額','失効で戻った額','残高'],accountRows,[1,2,3,4],'shelter-balances',accountLg,[0])+
+        note('給付用の残高が、その避難所の受付端末が出せる給付の上限になる。'))+
+      section('期限',table(['期限','日時','過ぎた後'],deadlines.map(x=>[x.name,x.at,x.after]),[],'limit-columns',deadlineLg))+
+      section(fundAfter||cityAfter?'回収した額':'締め切りの後に回収する額',table(['口座',fundAfter?'基金分（MPT）':'基金分の残り（MPT）',cityAfter?'市分（MPT）':'市分の残り（MPT）'],clawRows,[1,2],'shelter-balances',clawLg,[0])+
+        note('避難所に残った基金分の枠と市分は Clawback で発行用に戻す。基金の受け取り用の未配分は発行用に返す（Payment）。対応する RLUSD は基金の受け取り用に残り、寄付者には戻さない。市民の残高は回収しない。'));
   }
   function partnersView() {
     function registration(role){

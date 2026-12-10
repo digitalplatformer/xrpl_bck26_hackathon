@@ -165,6 +165,10 @@ button{font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;-webkit-
 .spinner{width:40px;height:40px;border-radius:50%;border:3px solid var(--gray-100);border-top-color:var(--primary);animation:spin 1s linear infinite;margin-bottom:var(--space-8)}   /* MySov：待機中は primary の線のリング */
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+/* 鍵の保有の確認（2026-12-10）：スピナーと同じ大きさの位置に、primary のアイコンを置く */
+.sign-icon{font-size:40px;color:var(--primary);margin-bottom:var(--space-8)}
+/* 一部しか届かなかったとき：届かなかった物（04「受け取り」6）。届いた物の行のすぐ下 */
+.qty + .missing{margin-top:var(--space-4);color:var(--text-main)}
 /* InfoCard（行：ラベル gray-600 左／値 text-main 右、dns-16N-130） */
 .info > div{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-16)}
 .info dt{flex:none;font-size:var(--dns-16);line-height:var(--lh-dns);color:var(--gray-600)}

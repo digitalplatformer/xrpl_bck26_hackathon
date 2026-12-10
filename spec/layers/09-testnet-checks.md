@@ -151,7 +151,7 @@
 |---|---|---|---|---|---|---|
 | EX-1 | 事業者の納品の記録を内側に入れられるか | Batch（ALLORNOTHING）：Payment 市分MPT（SH→SU）、Payment 基金分MPT（SH→SU）、AccountSet（SU、変更なし、Memoに品目・数量・分類のコード・配達のID）。BatchSigners に SU | tesSUCCESS。SUの署名がないと送れない | EX-2 の形にする | 04・06（交換） | □ |
 | EX-2 | 納品の記録を1 dropのPaymentにした場合 | EX-1 の AccountSet を Payment（SU→SH、1 drop XRP、同じMemo）に替える | tesSUCCESS | — | 04・06（交換） | □ |
-| EX-3 | Memoの大きさ | 3品目分の行（分類のコード・数量・代金・基金の負担額）と購入のID・配達のIDを書いたMemo | 通る。上限を記録する | 行の中身を短いコードにする | 04（割引のルール）、03（換金の照合） | □ |
+| EX-3 | Memoの大きさ | 3品目分の行（分類のコード・数量・代金・基金の負担額）と購入のID・配達のID・避難所のIDを書いたMemo | 通る。上限を記録する | 行の中身を短いコードにする | 04（割引のルール）、03（換金の照合） | □ |
 
 ### 本人確認と在所の延長
 

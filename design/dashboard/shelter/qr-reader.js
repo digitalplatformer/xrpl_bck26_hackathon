@@ -61,7 +61,7 @@ function createReceptionReader(onRead) {
           const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
           const qr = jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'dontInvert' });
           if (qr?.data === 'BCK26:DEMO:PHONE') { finish('受付用QRを読み取りました。'); return; }
-          if (qr) status.textContent = 'このQRは受付用ではありません。避難者アプリの受付画面を映してください。';
+          if (qr) status.textContent = 'このQRは受付用ではありません。受益者アプリの受付画面を映してください。';
         }
         timer = setTimeout(scan, 180);
       }

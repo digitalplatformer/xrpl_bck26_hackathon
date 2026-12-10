@@ -3,20 +3,25 @@
 // 2026-12-04 仕様変更：在所者は希望用品と数を伝える（受益者アプリ）。集計と購入は避難所ごと。
 // 言葉（UXハーネス H02・H04、2026-12-04）：在所者の行為は「希望用品を伝える」（数は「伝えた数」）。職員がスマホのない人の分を入れるのは「希望用品を入力」。
 //   避難所の行為は「購入」。在所者が伝える物は「希望用品」、その数は「在所者が伝えた数」。「申告」「不足品」「注文」「足りない」は使わない。
-// 支援金は個人に割り当て、避難所がまとめて扱う（仮に1人10 pt）。スタッフが入力するのは、スマホのない人の分だけ。
+// 支援金（市分）は個人に割り当て、本人の残高から払う。額は USD（1 MPT ＝ 1 USD、小数2桁。shelter-demo-data.js の fmt）。
+// 値は3画面で共通の shelter-demo-data.js（window.shelterDemo）から読む（2026-12-10 spec/layers に合わせた）
 (function () {
-  var DAILY = 10, DEADLINE = 19 * 60, MAX = 9;   // DAILY：1人1日分の支援金（市分。仮）。本人ごとに払い、避難所でまとめない
-  // 子ども基金：おむつ（diaper）の代金の半分を基金が負担する。避難所ごとの基金分の枠の中だけ（spec/layers/04-shelter.md「割引のルール」）
+  var D = window.shelterDemo;
+  var SHELTER = D.shelters[0];   // この画面は A市立第一小学校（S01）
+  var DEADLINE = 19 * 60, MAX = 9;
+  var STAFF_ID = 'ST-01';        // この端末を使う代表者（行政職員）のID。代理入力の記録に付ける（04「希望用品の申告」）
+  // 子ども基金：おむつ（diaper）の代金 × 割引率を基金が負担する。避難所ごとの基金分の枠の中だけ（spec/layers/04-shelter.md「割引のルール」）。
+  // 枠は在所者数 × 1人あたり fundPerPerson を市町村が配り、減ったら補充する（08・Q22）。画面には出さない（2026-12-07 ユーザー指示。台帳の記録の Memo には出る）
+  var FUND_INIT = function (n) { return n * D.fundPerPerson; };
   var EXTEND_TO = '12月10日';   // 延長したときの新しい期限（デモの値）
   // 場面1・2は12月3日（木）、場面3は翌朝の12月4日（金）10:00。19:00 に購入した物は翌朝 10:00 に届く（20:30 では早すぎるため）
   var DAYS = { 3: ['12月3日', '木'], 4: ['12月4日', '金'] }, ARRIVE = 10 * 60;
   // 12月4日 10:00 の時点ですでに伝えている人（スマホの鈴木さんだけ。昨日と同じ数）。ほかのスマホの人とカードの人はまだ。
-  // 共通の shelter-demo-data.js（市町村・避難者アプリも読む）は変えず、ここで翌日の状態を作る
+  // 共通の shelter-demo-data.js（市町村・受益者アプリも読む）は変えず、ここで翌日の状態を作る
   var ORDERS_DAY2 = { p1: { water: 2, food: 2 } };
-  var FUND_RATE = 0.5, FUND_LIMIT = 4, FUND_ITEMS = { diaper: true };   // 枠 4：寄付 20 RLUSD に対して 4 × 避難所3 × 最大倍率1.5 = 18 ≤ 20（03「発行上限」。市町村の FUND_LIMIT と同じ。2026-12-07）
 
-  // 品目と値段（beneficiary-app と同じ仮の値）
-  var ITEMS = window.shelterDemo.items;
+  // 品目と値段（受益者アプリと同じ仮の値。USD）
+  var ITEMS = D.items;
   // 業者ごとの扱い品目（在庫のある品目だけ割り振る）
   var VENDORS = [   // どちらの事業者も3品目すべてを扱う（04）
     { id: 'X', name: '事業者X', has: ['water', 'food', 'diaper'] },
@@ -24,11 +29,12 @@
   ];
 
   // 受け取りの履歴に、デモを始める前の日の受け取りを置く（2026-12-07 ユーザー指示「押さなくても過去の日の履歴が出ているべき」）。
-  // 市町村の画面は「初回の注文 12月3日」なので食い違うが、避難所のデモの自然さを優先した（ユーザー判断）。payers は集金した在所者（12月3日に受け付けた鈴木さんは含めない）
+  // 市町村の画面は「初回の注文 12月3日」なので食い違うが、避難所のデモの自然さを優先した（ユーザー判断）。
+  // payers は集金した在所者（この避難所 S01 の人だけ。12月3日に受け付けた鈴木さんは含めない）。id は配達ID（購入日＋連番）
   var PAST = [
-    { date: '12月3日', at: '10:00', vendor: '事業者X', items: { water: 3, food: 4, diaper: 2 }, payers: ['佐藤 一郎', '高橋 さち', '田中 まさる'] },
-    { date: '12月3日', at: '10:00', vendor: '事業者Y', items: { water: 2, food: 2 }, payers: ['伊藤 みのり', '渡辺 けん'] },
-    { date: '12月2日', at: '10:00', vendor: '事業者X', items: { water: 4, food: 5, diaper: 2 }, payers: ['佐藤 一郎', '高橋 さち', '田中 まさる', '渡辺 けん'] }
+    { id: 'D-1202-1', date: '12月3日', at: '10:00', vendor: '事業者X', items: { water: 2, food: 2, diaper: 1 }, payers: ['佐藤 一郎', '高橋 さち', '田中 まさる'] },
+    { id: 'D-1202-2', date: '12月3日', at: '10:00', vendor: '事業者Y', items: { water: 1, food: 2, diaper: 1 }, payers: ['高橋 さち', '田中 まさる'] },
+    { id: 'D-1201-1', date: '12月2日', at: '10:00', vendor: '事業者X', items: { water: 3, food: 3, diaper: 2 }, payers: ['佐藤 一郎', '高橋 さち', '田中 まさる'] }
   ];
   var $ = function (id) { return document.getElementById(id); };
   var S;
@@ -39,15 +45,16 @@
   }
 
   function initial() {
+    var people = D.initialPeople().filter(function (p) { return p.shelter === SHELTER.id; });   // この避難所の在所者だけ（p1〜p4）
     return {
       view: 'today', min: 14 * 60 + 32, selected: null, editingPerson: false, closed: false, arrived: false,
-      people: window.shelterDemo.initialPeople(),
+      people: people,
       draft: {},          // 代わりに入力している数（選んだ人ごと）
       buy: null,          // 購入する数（品目ごと）。null のあいだは希望数と同じ
       deliveries: [],     // { vendor, items, received }
       given: {},          // 配布済み（人ごと）
       extended: {},       // 在所を延長した人（その日に延長した人だけ）
-      fundBase: FUND_LIMIT,   // 子ども基金の枠のうち、この日の購入で使える分（前の日の購入で使った分を引いたもの）
+      fundBase: FUND_INIT(people.length),   // 基金分の枠のうち、この日の購入で使える分（在所者数 × 1人あたり。市町村が配る。08）
       confirmed: null,    // 職員が「この数で決定」を押したときの購入する数（品目ごと）。数が変わったら決定を外す
       prev: null,         // 場面3：12月3日の購入（届いた配達・配布はこちらで計算する）{ people, buy, fundBase, fundUse }
       reg: null           // 受付の段階 1〜4
@@ -59,9 +66,9 @@
   function hhmm(m) { return Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); }
   function left(m) { var d = DEADLINE - m, h = Math.floor(d / 60), mm = d % 60; return (h ? num(h) + '時間' : '') + (mm || !h ? num(mm) + '分' : ''); }
   function total(o) { return Object.keys(o || {}).reduce(function (s, k) { return s + o[k] * ITEMS[k][1]; }, 0); }
-  function fmt(v) { return Math.round(v * 100) / 100; }   // 割引率50％で 0.5 pt が出る（AssetScale 2。設計文書 6章）
-  // 価格はドルで示す（MPT 1 = 1 USD 相当）。端数があるときだけ小数2桁
-  function usd(v) { v = fmt(v); return '<span class="num">$' + (v % 1 ? v.toFixed(2) : v) + '</span>'; }
+  var fmt = D.fmt, round = D.round;   // 額は USD の小数2桁（AssetScale 2）
+  // 額は「1.00 USD」の形で示す（MPT 1 = 1 USD。3画面で同じ書き方）
+  function usd(v) { return '<span class="num">' + fmt(v) + '</span> USD'; }
   function count(o) { return Object.keys(o || {}).reduce(function (s, k) { return s + o[k]; }, 0); }
   function text(o) {   // 品目ごとに改行させない。読点は前の品目のまとまりに入れ、行頭に「、」が来ないようにする（禁則）
     var ks = Object.keys(o).filter(function (k) { return o[k]; });
@@ -86,22 +93,43 @@
     S.people = S.prev.people; S.buy = S.prev.buy; S.fundBase = S.prev.fundBase;
     try { return fn(); } finally { S.people = sp; S.buy = sb; S.fundBase = sf; }
   }
+  // 誰が伝えたか。代理入力には代表者のIDを付けて避難所の端末に残す（04「希望用品の申告」）
+  function recordBy(p) { return p.byStaff ? '職員が聞き取って入力（代表者ID ' + (p.staffId || STAFF_ID) + '）' : '本人がスマホで伝えた'; }
+  // 過ごす場所：在宅避難・車中泊の人も同じ受付で所在の Credential を出し、この避難所の発注に含める（04「受付」）
+  function locOf(home) { return 'FLOOD26:LOC:' + SHELTER.id + (home ? '-HOME' : ''); }
+  function stayLabel(p) { return p.home ? '在宅避難・車中泊' : '避難所の中'; }
   function howLabel(p) { return p.how === 'phone' ? '<span class="tag"><span class="ms" aria-hidden="true">smartphone</span>本人のスマホ</span>' : '<span class="tag"><span class="ms" aria-hidden="true">badge</span>受付用のカード</span>'; }
 
-  // 子ども基金の負担：伝えた順（受付順）に、おむつの代金の半分を基金分の枠から出す。枠を使い切ったら定価
-  function fundShares() {
-    var left3 = S.fundBase, res = {};
-    S.people.forEach(function (p) {
-      var f = 0;
-      Object.keys(p.order || {}).forEach(function (k) { if (FUND_ITEMS[k]) { var want = p.order[k] * ITEMS[k][1] * FUND_RATE, use = Math.min(want, left3); f += use; left3 -= use; } });
-      res[p.id] = f;
-    });
+  // 購入の行ごとの基金の負担（おむつの行の代金 × 割引率。基金分の枠を超えない。枠が足りなければ枠の分だけ。04「割引のルール」）
+  function rowFund(qty) {
+    var left4 = S.fundBase, res = {};
+    Object.keys(qty).forEach(function (k) { if (D.fundItems[k] && qty[k]) { var f = round(Math.min(qty[k] * ITEMS[k][1] * D.fundRate, Math.max(0, left4))); res[k] = f; left4 -= f; } });
     return res;
   }
-  // 本人の負担（割引のあと）。本人の支援金（市分）で払えない人の申告は、まるごと発注に含めない（04「19:00の発注」3）
-  function selfCost(p, fs) { return total(p.order) - (fs || fundShares())[p.id]; }
-  function payable(p, fs) { return !!p.order && selfCost(p, fs) <= DAILY; }
-  function fit(p, fs) { return payable(p, fs) ? { inc: Object.assign({}, p.order), out: {} } : { inc: {}, out: Object.assign({}, p.order || {}) }; }
+  // 1個あたりの基金の負担。割引は品目に付くので、その行に申告した全員に同じ率で効く（04「負担の割り振り」）。
+  // 枠が足りないときは、効く分だけを数量の比で分ける（＝1個あたりの額が全員同じ）。受付順では分けない
+  function unitFund(qty) { var rf = rowFund(qty), u = {}; Object.keys(rf).forEach(function (k) { u[k] = rf[k] / qty[k]; }); return u; }
+  function fundOf(o, uf) { return round(Object.keys(o || {}).reduce(function (s, k) { return s + (o[k] || 0) * (uf[k] || 0); }, 0)); }
+  // 発注に含める人と、各人の基金の負担（04「19:00の発注」3）。払えるかどうかは本人が今使える市分（前日までの残高＋今日の給付。D.available）で決める。
+  // 払えない人を外すと行の数が減って1個あたりの割引が増えるので、外す人がいなくなるまで繰り返す
+  function plan() {
+    var inc = S.people.filter(function (p) { return count(p.order); }), uf = {};
+    for (var guard = 0; guard < 10; guard++) {
+      var qty = {};
+      inc.forEach(function (p) { Object.keys(p.order).forEach(function (k) { qty[k] = (qty[k] || 0) + p.order[k]; }); });
+      uf = unitFund(qty);
+      var next = inc.filter(function (p) { return round(total(p.order) - fundOf(p.order, uf)) <= D.available(p); });
+      if (next.length === inc.length) break;
+      inc = next;
+    }
+    var fund = {};
+    S.people.forEach(function (p) { fund[p.id] = fundOf(p.order, uf); });
+    return { fund: fund, uf: uf, inc: inc };
+  }
+  // 本人の負担（割引のあと）。本人の市分で払えない人の申告は、まるごと発注に含めない（04「19:00の発注」3）
+  function selfCost(p, pl) { return round(total(p.order) - (pl || plan()).fund[p.id]); }
+  function payable(p, pl) { return (pl || plan()).inc.indexOf(p) >= 0; }
+  function fit(p, pl) { return payable(p, pl) ? { inc: Object.assign({}, p.order), out: {} } : { inc: {}, out: Object.assign({}, p.order || {}) }; }
   // 品目ごとの合計（在所者が伝えた数）
   function sumItems() {
     var t = {};
@@ -111,8 +139,8 @@
   // 品目ごとの合計（1人ずつの支援金に収まる分）
   function sumFit() {
     var t = {};
-    var fs = fundShares();
-    S.people.forEach(function (p) { var f = fit(p, fs).inc; Object.keys(f).forEach(function (k) { t[k] = (t[k] || 0) + f[k]; }); });
+    var pl = plan();
+    S.people.forEach(function (p) { var f = fit(p, pl).inc; Object.keys(f).forEach(function (k) { t[k] = (t[k] || 0) + f[k]; }); });
     return t;
   }
   // 業者への割り振り（04）：在庫のある業者（2者）で等分し、端数は交互に回す。
@@ -138,24 +166,17 @@
   }
   // 買えた物を、伝えた順に在所者へ割り当てる。買えなかった分も返す
   function shares() {
-    var left2 = Object.assign({}, buyQty()), res = {}, fs0 = fundShares();
+    var left2 = Object.assign({}, buyQty()), res = {}, pl0 = plan();
     S.people.forEach(function (p) {
       if (!p.order) return;
       var got = {}, short = {};
-      var f = fit(p, fs0).inc;
+      var f = fit(p, pl0).inc;
       Object.keys(p.order).forEach(function (k) { var g = Math.min(f[k] || 0, left2[k] || 0); if (g) got[k] = g; left2[k] = (left2[k] || 0) - g; if (p.order[k] - g) short[k] = p.order[k] - g; });
       res[p.id] = { got: got, short: short };
     });
     return res;
   }
 
-
-  // 購入の行ごとの基金の負担（おむつの行の代金×割引率。基金分の枠を超えない）
-  function rowFund(buy) {
-    var left4 = S.fundBase, res = {};
-    Object.keys(buy).forEach(function (k) { if (FUND_ITEMS[k]) { var f = Math.min(buy[k] * ITEMS[k][1] * FUND_RATE, left4); res[k] = f; left4 -= f; } });
-    return res;
-  }
 
   // 受け取り：品目ごとの届いた数（「数が違う」を選んだ品目は入れた数、それ以外は届く予定の数）
   function gotQty(d, k) { return d.diff && k in d.diff ? d.diff[k] : d.items[k]; }
@@ -183,15 +204,15 @@
     return res;
   }
 
-  // 1日に伝えられる量：本人の支援金（市分）で払える分まで（避難者アプリと同じ規則。shelter-demo-data.js）
-  function canAddTo(d, k) { var c = Object.assign({}, d); c[k] = (c[k] || 0) + 1; return (d[k] || 0) < MAX && window.shelterDemo.load(c) <= DAILY; }
+  // 1日に伝えられる量：本人が今使える市分（前日までの残高＋今日の給付。D.available）で払える分まで（受益者アプリと同じ規則。shelter-demo-data.js）
+  function canAddTo(p, d, k) { var c = Object.assign({}, d); c[k] = (c[k] || 0) + 1; return (d[k] || 0) < MAX && D.load(c) <= D.available(p); }
   // ---------- 台帳の記録（「台帳の記録を表示する」のときだけ出す。shared/ledger.js） ----------
   var ACC = { idBridge: 'IDブリッジ', issuer: '市の発行用', grant: 'A市立第一小学校の給付用', shelter: 'A市立第一小学校', terminal: 'A市立第一小学校の受付端末' };
   function ledger(title, groups) { return window.demoLedger ? window.demoLedger(title, groups) : ''; }
   // 既存の表の行に足す「台帳の記録」の列（shared/ledger.js）。表があるところは箱ではなく列で出す（2026-12-07 ユーザー指摘）
   function lgTd(txs, extra) { return window.demoTxCell ? '<td class="lg"' + (extra || '') + '>' + (window.demoTxCell(txs) || '—') + '</td>' : ''; }
   function orderTx(p) { return { t: 'EscrowFinish', from: ACC.grant, to: p.name, by: S.closed ? '19:00 に避難所が送った' : '19:00 に避難所が送る' }; }
-  function sig(phone) { return phone ? '本人のスマホで署名' : '避難者アプリが署名'; }   // アプリ名はチームで決めた「避難者アプリ」
+  function sig(phone) { return phone ? '本人のスマホで署名' : '受益者アプリが署名'; }   // アプリを持たない人は、受益者アプリのサーバーが鍵を預かって署名する（04）
   // 配達ごとに、どの人の物がいくつ入っているか（受付順に割り当てる。前の配達で割り当てた分は引く）
   function deliveryPayers(i) {
     var plan = shares(), left = {}, res = {};
@@ -209,44 +230,62 @@
     }
     return res;
   }
-  // 受け取ったときに台帳に書く取引：在所者ごとの集金（委任）と、事業者との交換の Batch
+  var PURCHASE_ID = 'P-' + SHELTER.id + '-1203';   // 12月3日 19:00 の購入のID（基金分の Payment の Memo に書く）
+  var BATCH_MAX = 8;   // Batch の内側の上限
+  function chunks(a, n) { var r = []; for (var i = 0; i < a.length; i += n) r.push(a.slice(i, i + n)); return r; }
+  // 納品の記録の Memo：品目・数量・分類のコード（06）
+  function codes(o) { return Object.keys(o).filter(function (k) { return o[k]; }).map(function (k) { return ITEMS[k][0] + ' ' + k + ' ×' + o[k]; }).join('、'); }
+  // 受け取ったときに台帳に書く取引：在所者ごとの集金（委任。配達ごとの Batch）と、事業者との交換の Batch（04「受け取り」）。
+  // 本人の負担は、届いた分の代金から基金の負担を引いた額。基金の負担は購入の行の1個あたりの額（全員同じ率。unitFund）× 届いた数
   function deliveryTxs(i, done) {
-    var d = S.deliveries[i], payers = deliveryPayers(i), fund = 0, city = 0, id = 'D-1203-' + (i + 1);
+    var d = S.deliveries[i], payers = deliveryPayers(i), uf = unitFund(buyQty()), fund = 0, city = 0, lineFund = {}, amounts = {}, id = 'D-1203-' + (i + 1), got = {};
+    Object.keys(d.items).forEach(function (k) { if (gotQty(d, k)) got[k] = gotQty(d, k); });
     var collect = S.people.filter(function (p) { return payers[p.id]; }).map(function (p) {
-      var a = 0; Object.keys(payers[p.id]).forEach(function (k) { var c = payers[p.id][k] * ITEMS[k][1]; if (FUND_ITEMS[k]) { fund += c * FUND_RATE; c -= c * FUND_RATE; } a += c; });
-      city += a;
-      return { t: 'Payment', from: p.name, to: ACC.shelter, what: fmt(a) + ' 市分MPT', by: done ? '避難所が委任で送った' : '避難所が委任で送る' };
+      var a = 0;
+      Object.keys(payers[p.id]).forEach(function (k) {
+        var n = payers[p.id][k], f = round(n * (uf[k] || 0));
+        a += n * ITEMS[k][1] - f;
+        if (f) { lineFund[k] = round((lineFund[k] || 0) + f); fund += f; }
+      });
+      a = round(a); city += a; amounts[p.id] = a;
+      return { t: 'Payment', from: p.name, to: ACC.shelter, what: fmt(a) + ' 市分MPT', by: (done ? '避難所が委任で送った' : '避難所が委任で送る') + '。Memo：配達ID ' + id };
     });
-    var swap = [{ t: 'Payment', from: ACC.shelter, to: d.vendor, what: fmt(city) + ' 市分MPT', by: '在所者から集めた分' }];
-    if (fund) swap.push({ t: 'Payment', from: ACC.shelter, to: d.vendor, what: fmt(fund) + ' 基金分MPT', by: 'Memo に購入ID' });
-    swap.push({ t: 'Payment', from: d.vendor, to: ACC.shelter, what: '1 drop XRP', by: '納品の記録。Memo に品目と数' });
-    return { id: id, collect: collect, swap: swap };
+    var swap = [{ t: 'Payment', from: ACC.shelter, to: d.vendor, what: fmt(city) + ' 市分MPT', by: '在所者から集めた分。Memo：配達ID ' + id }];
+    if (fund) swap.push({ t: 'Payment', from: ACC.shelter, to: d.vendor, what: fmt(fund) + ' 基金分MPT',
+      by: 'Memo：購入ID ' + PURCHASE_ID + '、' + Object.keys(lineFund).map(function (k) { return k + ' の行の基金の負担 ' + fmt(lineFund[k]); }).join('、') });
+    swap.push({ t: 'Payment', from: d.vendor, to: ACC.shelter, what: '1 drop XRP', by: '納品の記録。Memo：配達ID ' + id + '、避難所ID ' + SHELTER.id + '、' + codes(got) });   // 換金の倍率はこの避難所IDで決まる（03・06）
+    return { id: id, collect: collectGroups(collect, id), swap: swap, amounts: amounts };
+  }
+  // 集金の Payment は配達ごとに Batch にまとめる。内側の上限8件を超えたら複数の Batch に分ける（04「受け取り」4）
+  function collectGroups(txs, id) {
+    var cs = chunks(txs, BATCH_MAX);
+    return cs.map(function (c, j) { return { label: '集金の Batch' + (cs.length > 1 ? ' ' + (j + 1) + '/' + cs.length : '') + '（配達ID ' + id + '・' + c.length + '件）', txs: c }; });
   }
   function deliveryLedger(i, done) {
-    var d = S.deliveries[i], x = deliveryTxs(i, done), id = x.id, swap = x.swap;
-    return ledger((done ? today() + ' ' + d.at + ' の受け取りで送った' : '受け取ると送る') + '（配達ID ' + id + '）', [
-      { label: '交換の Batch：避難所と事業者の両方が署名（ALLORNOTHING）', txs: swap }
-    ]);
+    var d = S.deliveries[i], x = deliveryTxs(i, done);
+    return ledger((done ? today() + ' ' + d.at + ' の受け取りで送った' : '受け取ると送る') + '（配達ID ' + x.id + '）', x.collect.concat([
+      { label: '交換の Batch：避難所と事業者の両方が署名（ALLORNOTHING）', txs: x.swap }
+    ]));
   }
 
   // 希望用品の入力フォーム（在所者の詳細だけで使う）
   function intakeForm(p) {
     var d = S.draft[p.id] || (S.draft[p.id] = Object.assign({}, p.order || {}));
-    var load = window.shelterDemo.load(d);
+    var load = D.load(d), cap = D.available(p);   // 本人が今使える市分（前日までの残高＋今日の給付）
     return '<div class="intake-form" data-who="' + p.id + '"><ul class="steps-list">' +
       Object.keys(ITEMS).map(function (k) {
         var n = d[k] || 0;
         return '<li><span class="name">' + ITEMS[k][0] + '</span><span class="stepper">' +
           '<button type="button" data-step="-1" data-key="' + k + '" aria-label="' + ITEMS[k][0] + 'を1つ減らす"' + (n ? '' : ' aria-disabled="true"') + '><span class="ms" aria-hidden="true">remove</span></button>' +
           '<output class="num">' + n + '</output>' +
-          '<button type="button" data-step="1" data-key="' + k + '" aria-label="' + ITEMS[k][0] + 'を1つ増やす"' + (canAddTo(d, k) ? '' : ' aria-disabled="true"') + '><span class="ms" aria-hidden="true">add</span></button></span></li>';
+          '<button type="button" data-step="1" data-key="' + k + '" aria-label="' + ITEMS[k][0] + 'を1つ増やす"' + (canAddTo(p, d, k) ? '' : ' aria-disabled="true"') + '><span class="ms" aria-hidden="true">add</span></button></span></li>';
       }).join('') + '</ul>' +
-      '<div class="allowance"><p class="allowance-head"><span id="allowance-' + p.id + '">今日伝えられる量</span><span class="state">' + (load >= DAILY ? 'いっぱいです' : '') + '</span></p>' +
-      '<div class="allowance-bar" role="meter" aria-labelledby="allowance-' + p.id + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(Math.min(1, load / DAILY) * 100) + '"><i style="width:' + Math.min(100, load / DAILY * 100) + '%"></i></div></div>' +
+      '<div class="allowance"><p class="allowance-head"><span id="allowance-' + p.id + '">今日伝えられる量</span><span class="state">' + (load >= cap ? 'いっぱいです' : '') + '</span></p>' +
+      '<div class="allowance-bar" role="meter" aria-labelledby="allowance-' + p.id + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(Math.min(1, load / cap) * 100) + '"><i style="width:' + Math.min(100, load / cap * 100) + '%"></i></div></div>' +
       '<div class="entry-actions"><span class="sum-line">合計 <b class="num">' + count(d) + '</b> 個</span>' +
       '<button type="button" class="cancel-entry" data-cancel-edit="' + p.id + '"><span aria-hidden="true">×</span> ' + (p.order ? '変更を取り消す' : '入力をやめる') + '</button>' +   // まだ入れていない人でも、入力を始めたらやめられる（H03）
       '<button type="button" class="pill small" id="save-draft" data-save="' + p.id + '"' + (count(d) ? '' : ' aria-disabled="true"') + '>入力内容を保存</button></div>' +
-      '<p class="ledger">台帳には書きません（避難所の端末に、本人の希望用品として記録）。</p></div>';
+      '<p class="ledger">台帳には書きません（避難所の端末に、本人の希望用品として代表者ID ' + STAFF_ID + ' を付けて記録）。</p></div>';
   }
 
   // ---------- 描画 ----------
@@ -320,7 +359,7 @@
     render.todos = todos;
 
     // 在所者：一覧
-    var needsContact = [], unreported = [], recorded = [], fsRoster = fundShares();
+    var needsContact = [], unreported = [], recorded = [], plRoster = plan();
     S.people.forEach(function (p) {
       var intake = !S.closed && cardNotYet.includes(p);
       var extension = expiring.includes(p);
@@ -330,15 +369,15 @@
       // 誰が・何を が読めるように主語を書く（2026-12-04 ユーザー指摘「伝えていない？誰が？何を？」）。目的語は列見出し「今日の希望用品」
       var record = p.how === 'card' ? (count(S.draft[p.id] || {}) ? '職員が聞き取りの途中' : '職員がまだ聞き取っていない') : '本人がまだ伝えていない';
       // 列は「今日の希望用品」なので、伝えた人は品目そのものを出す（状態だけにしない。UXハーネス H02）
-      if (p.order) record = text(p.order) + '<small class="muted record-by">' + (p.byStaff ? '職員が聞き取って入力' : '本人がスマホで伝えた') + '</small>';
+      if (p.order) record = text(p.order) + '<small class="muted record-by">' + recordBy(p) + '</small>';
       var until = expired(p) ? '<b>' + p.until + '（期限切れ）</b>' : dueToday(p) ? '<b>' + p.until + '（今日まで）</b>' : p.until;
       var rows = p.order ? recorded : unreported;
       if (actions.length) rows = needsContact;
       // 列の順は3つの表で同じ（名前｜在所の期限｜今日の希望用品｜職員がすること）。幅も同じにして、表をまたいで列の左端をそろえる（2026-12-04 ユーザー指摘「表の頭がそろっていない」）
-      rows.push('<tr data-person="' + p.id + '"><td><button type="button" class="person-name" aria-controls="person">' + escapeText(san(p)) + '</button></td>' +
+      rows.push('<tr data-person="' + p.id + '"><td><button type="button" class="person-name" aria-controls="person">' + escapeText(san(p)) + '</button>' + (p.home ? '<small class="muted record-by">在宅避難・車中泊</small>' : '') + '</td>' +
         '<td>' + until + '</td><td>' + record + '</td>' +
         (actions.length ? '<td class="act"><div class="roster-actions">' + actions.join('') + '</div></td>' : '') +
-        lgTd(payable(p, fsRoster) ? [orderTx(p)] : []) + '</tr>');
+        lgTd(payable(p, plRoster) ? [orderTx(p)] : []) + '</tr>');
     });
     // 見出しの印で、3つのまとまりの違いを示す（2026-12-08 ユーザー指摘「3つが同じに見える」）。
     // ！＝職員がすること、時計＝本人が伝えるのを待っている、チェック＝済み（ホームの「次にやること」の済みと同じ印。原則 §1・§8）
@@ -365,7 +404,7 @@
       // 在所者の詳細：その人のページ。見出し＝名前、その下に本人を見分ける情報。続いて、職員がすることのある節から並べる（2026-12-04 ユーザー指摘「詳細がひどい」）
       var lapse = expired(p), due = dueToday(p) || lapse;
       var html = '<header class="person-head"><h1 id="person-title" tabindex="-1">' + escapeText(san(p)) + '</h1>' +
-        '<dl class="person-facts"><div><dt>生年月日</dt><dd>' + p.birth + '</dd></div><div><dt>受け取り方</dt><dd>' + howLabel(p) + '</dd></div>' +
+        '<dl class="person-facts"><div><dt>生年月日</dt><dd>' + p.birth + '</dd></div><div><dt>受け取り方</dt><dd>' + howLabel(p) + '</dd></div><div><dt>過ごす場所</dt><dd>' + stayLabel(p) + '</dd></div>' +
         '<div><dt>在所の期限</dt><dd>' + (due ? '<b>' + p.until + (lapse ? '（期限切れ）' : '（今日まで）') + '</b>' : p.until) + '</dd></div></dl></header>';
       // 在所の延長は、職員が在所を確かめてこの画面から行う。本人の署名は要らない（04「在所の延長」）
       // 期限が切れた人も同じ手順で延長できる（古い所在を CredentialDelete してから作り直す。04「在所の延長」）
@@ -376,31 +415,31 @@
           { t: 'CredentialDelete', from: ACC.issuer, to: p.name, what: '古い所在', by: '受付端末が委任で送る' },
           { t: 'CredentialCreate', from: ACC.issuer, to: p.name, what: '新しい所在（' + EXTEND_TO + 'まで）', by: '受付端末が委任で送る' },
           { t: 'CredentialAccept', from: p.name, to: '', what: '新しい所在', by: '受付端末が初回の委任で送る' },
-          { t: 'EscrowCreate', from: ACC.grant, to: p.name, what: '市分MPT 1日 ' + DAILY + '（残りの日数分）', by: '受付端末が委任で送る' }] }]) + '</div></section>';
+          { t: 'EscrowCreate', from: ACC.grant, to: p.name, what: '市分MPT 1日 ' + fmt(D.daily) + '（残りの日数分）', by: '受付端末が委任で送る' }] }]) + '</div></section>';
       var entering = p.how === 'card' && !S.closed && S.editingPerson && !lapse;
       var canEnter = p.how === 'card' && !S.closed && !entering && !lapse;
       // 入力ボタンは、それが変える「今日の希望用品」の節に属する（節の見出しの右。原則 §10）
       html += '<section class="section" aria-labelledby="want-title"><div class="section-head"><h2 id="want-title">' + (entering ? '希望用品を入力' : '今日の希望用品') + '</h2>' +
         (canEnter ? '<button type="button" class="pill outline small intake-button" ' + (p.order ? 'data-edit' : 'data-intake') + '="' + p.id + '">希望用品を入力</button>' : '') + '</div><div class="card person-card">';
       if (entering) html += intakeForm(p);
-      else if (p.order) html += '<p class="want">' + text(p.order) + '</p><p class="muted record-by">' + (p.byStaff ? '職員が聞き取って入力' : '本人がスマホで伝えた') + '</p>';
+      else if (p.order) html += '<p class="want">' + text(p.order) + '</p><p class="muted record-by">' + recordBy(p) + '</p>';
       else html += '<p class="muted">' + (p.how === 'card' ? '職員がまだ聞き取っていません。' : '本人がまだスマホで伝えていません。') + '</p>';
       html += '</div></section>';
       $('person').innerHTML = html;
     }
 
     // 希望用品：品目ごとの希望数と、購入する数（スタッフが支援金の範囲で決める）
-    var items = sumItems(), fitAll = sumFit(), buy = buyQty(), fsOrd = fundShares();
+    var items = sumItems(), fitAll = sumFit(), buy = buyQty(), plOrd = plan();
     $('buy-column').textContent = S.closed ? '購入した数' : '購入する数';
     // 支援金は本人ごとに払うので、避難所全体で合算して見せない（設計文書 5.9）。
     // 子ども基金の枠・負担額も出さない。おむつの半額は代金の計算と台帳には入るが、職員が意識しなくても購入できる（2026-12-07 ユーザー指示「避難所は集計して注文することに注力。子ども基金の額はノイズ」）
     // 希望用品をまだ伝えていない人：一人ずつの状態と、職員がすること
     // 本人の支援金で払えない人：申告をまるごと発注に含めない（04）。職員が本人に伝え、数を減らしてもらう
-    var cannot = S.people.filter(function (p) { return p.order && !payable(p, fsOrd); });
+    var cannot = S.people.filter(function (p) { return p.order && !payable(p, plOrd); });
     $('orders-cannot').hidden = !cannot.length;
     $('cannot-people').innerHTML = cannot.map(function (p) {
       var name = '<button type="button" class="person-name who">' + escapeText(san(p)) + '</button>';
-      return '<li data-person="' + p.id + '">' + name + '<span class="how">' + text(p.order) + '<small>本人の負担 ' + usd(selfCost(p, fsOrd)) + ' ／ 支援金 ' + usd(DAILY) + '</small></span></li>';
+      return '<li data-person="' + p.id + '">' + name + '<span class="how">' + text(p.order) + '<small>本人の負担 ' + usd(selfCost(p, plOrd)) + ' ／ 使える支援金 ' + usd(D.available(p)) + '</small></span></li>';
     }).join('');
     $('purchase-title').textContent = S.closed ? '19:00 に購入した物' : '19:00 に購入する物';
     var keys = Object.keys(ITEMS).filter(function (k) { return items[k]; });
@@ -421,8 +460,6 @@
       : '<button type="button" class="pill small" data-confirm>この数で決定</button>';
     // 受け取り・配布
     var ho = onPrev(handout);
-    // 受け取りを取り消せるのは、その配達の品目をまだ誰にも渡していないときだけ（配達ごとに判断する。H03）
-    var used = function (d) { return delivered.some(function (p) { return S.given[p.id] && ho[p.id] && Object.keys(ho[p.id].got).some(function (k) { return k in d.items; }); }); };
     $('recv-section').hidden = !bought; $('dist-section').hidden = !bought;
     $('deliv-batch').hidden = !bought; $('deliv-batch').textContent = batch;   // どの日の購入分か（場面3は日付が変わるので）
     var recvDone = S.deliveries.filter(function (d) { return d.received; }).length;
@@ -430,12 +467,11 @@
     $('deliveries').innerHTML = !S.arrived ? '<p class="card muted wait-line">明日 ' + hhmm(ARRIVE) + ' に届きます。</p>' : S.deliveries.map(function (d, i) {
       var keys = Object.keys(d.items);
       var head = '<div class="delivery-head"><div><b>' + d.vendor + '</b></div>';
-      if (d.received) {   // 受け取った配達は1行にたたむ。誰にも渡す前なら取り消せる（H03）
+      if (d.received) {   // 受け取った配達は1行にたたむ。受け取りは取り消せない（集金と交換を台帳に送るため。返金は作らない。04）
         var lost = {}; keys.forEach(function (k) { if (d.items[k] - gotQty(d, k)) lost[k] = d.items[k] - gotQty(d, k); });
         return '<div class="card delivery is-received">' + head + '<span class="done-mark"><span class="ms" aria-hidden="true">check_circle</span>受け取りました ' + d.at + '</span></div>' +
           '<p class="recv-sum">' + text(Object.keys(d.items).reduce(function (o, k) { if (gotQty(d, k)) o[k] = gotQty(d, k); return o; }, {})) + '</p>' +
           (count(lost) ? '<p class="recv-lost">届かなかった分：' + text(lost) + '</p>' : '') +
-          (used(d) ? '<p class="muted lock-note">この配達の物を渡した人がいるため、取り消せません。</p>' : '<div class="delivery-foot"><button type="button" class="cancel-entry" data-unreceive="' + i + '"><span aria-hidden="true">×</span> 受け取りを取り消す</button></div>') +
           onPrev(function () { return deliveryLedger(i, true); }) + '</div>';
       }
       // 品目ごとに届いた数を最初から出す（届く予定の数が入った状態）。数を変えた行だけ目立たせる。
@@ -469,16 +505,19 @@
       var tx = onPrev(function () { return deliveryTxs(x.i, true); }), d = x.d;
       return { date: today(), at: d.at, vendor: d.vendor, items: Object.keys(d.items).reduce(function (o, k) { if (gotQty(d, k)) o[k] = gotQty(d, k); return o; }, {}), tx: tx };
     });
-    var hist = recvd.concat(PAST.map(function (h) {   // 前の日の分の取引（台帳の記録を表示するとき）
+    var hist = recvd.concat(PAST.map(function (h) {   // 前の日の分の取引（台帳の記録を表示するとき）。額は出さず、Memo の中身だけ
+      var swap = [{ t: 'Payment', from: ACC.shelter, to: h.vendor, by: '在所者から集めた分。Memo：配達ID ' + h.id }];
+      if (Object.keys(h.items).some(function (k) { return D.fundItems[k]; })) swap.push({ t: 'Payment', from: ACC.shelter, to: h.vendor, by: '基金分MPT。Memo：購入ID P-' + SHELTER.id + '-' + h.id.slice(2, 6) + '、diaper の行の基金の負担' });
+      swap.push({ t: 'Payment', from: h.vendor, to: ACC.shelter, what: '1 drop XRP', by: '納品の記録。Memo：配達ID ' + h.id + '、避難所ID ' + SHELTER.id + '、' + codes(h.items) });
       return Object.assign({ tx: {
-        collect: h.payers.map(function (n) { return { t: 'Payment', from: n, to: ACC.shelter, by: '避難所が委任で送った' }; }),
-        swap: [{ t: 'Payment', from: ACC.shelter, to: h.vendor, by: '在所者から集めた分' }, { t: 'Payment', from: h.vendor, to: ACC.shelter, what: '1 drop XRP', by: '納品の記録。Memo に品目と数' }]
+        collect: collectGroups(h.payers.map(function (n) { return { t: 'Payment', from: n, to: ACC.shelter, by: '避難所が委任で送った。Memo：配達ID ' + h.id }; }), h.id),
+        swap: swap
       } }, h);
     }));
     $('hist-section').hidden = !hist.length;
     $('hist-list').innerHTML = hist.map(function (h) {
       return '<li class="card hist-item"><div class="hist-head"><b>' + num(h.date) + ' ' + num(h.at) + '</b><span>' + h.vendor + '</span></div><p class="hist-items">' + text(h.items) + '</p>' +
-        '<div class="hist-tx"><p class="hist-tx-label">集金</p>' + (window.demoTxCell ? window.demoTxCell(h.tx.collect) : "") +
+        '<div class="hist-tx">' + h.tx.collect.map(function (g) { return '<p class="hist-tx-label">' + g.label + '</p>' + (window.demoTxCell ? window.demoTxCell(g.txs) : ''); }).join('') +
         '<p class="hist-tx-label">交換の Batch（避難所と事業者の両方が署名）</p>' + (window.demoTxCell ? window.demoTxCell(h.tx.swap) : "") + '</div></li>';
     }).join('');
 
@@ -496,7 +535,12 @@
   }
 
   // ---------- 受付 ----------
+  // 順序は仕様どおり（04「受付」）：① 本人確認（IDブリッジに照会。身分証のない人は職員が確認）→ ② アドレスの確認（受け取り方）
+  //   → 二重受給の確認（台帳で自動。手順にせず、②の「次へ」で照合して③に結果を出す）→ ③ 確認（給付量と受付の Batch）。
+  // IDブリッジへの照会と、本人のスマホの署名の確認はデモの模擬（台帳とも IDブリッジとも通信しない）
   var qrReader = createReceptionReader(function () { renderReg(); });
+  function isStaff() { return idVal().indexOf('身分証なし') >= 0; }
+  function isHome() { var r = document.querySelector('input[name="r-stay"]:checked'); return !!r && r.value === 'home'; }
   function renderReg() {
     var r = S.reg; $('reg').hidden = !r; document.body.classList.toggle('is-reg', !!r); if (!r) { qrReader.leave(); return; }
     document.querySelectorAll('[data-reg]').forEach(function (el) { el.hidden = Number(el.dataset.reg) !== r; });
@@ -505,26 +549,34 @@
       li.querySelector('.no').innerHTML = n < r ? '<span class="ms" aria-hidden="true">check</span>' : String(n);
       if (n === r) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
     });
-    var phone = document.querySelector('input[name="r-how"]:checked').value === 'phone';
+    var phone = document.querySelector('input[name="r-how"]:checked').value === 'phone', staff = isStaff();
     if (r === 2 && phone) qrReader.enter(); else qrReader.leave();
     setDisabled($('reg-next'), r === 2 && phone && !qrReader.ready());   // ほかの押せないボタンと同じく、押せて理由を出す（UXハーネス H04）
     $('r-scan').hidden = !phone; $('r-card').hidden = phone;
-    $('r-noid').hidden = idVal().indexOf('身分証なし') < 0;
+    $('r-sig').hidden = !(phone && qrReader.ready());   // QRを読んだら、使い捨ての文字列への署名で鍵の保有を確かめる（模擬）
+    $('r-noid').hidden = !staff;
+    // ②の上に、①の本人確認の結果
+    $('r-id-result').innerHTML = '<span class="ms" aria-hidden="true">check_circle</span><div><b>' + (staff ? '職員が本人を確認しました' : 'IDブリッジで本人を確認しました') + '</b><span>' + escapeText(idVal()) + '</span></div>';
     var bd = birthOf($('r-birth').value);
     $('r-birth-preview').hidden = !bd; if (bd) $('r-birth-preview').textContent = bd;
     $('reg-back').style.visibility = r === 1 ? 'hidden' : 'visible';   // 隠しても場所は残し、「次へ」の位置を動かさない
     $('reg-next').innerHTML = (r === 3 ? 'この内容で受付する' : r === 2 ? (phone ? '確認へ' : 'カードを渡した') : '次へ') + '<span class="ms" aria-hidden="true">' + (r === 3 ? 'check' : 'arrow_forward') + '</span>';
     if (r === 3) {
-      $('r-summary').innerHTML = '<div><dt>名前</dt><dd>' + escapeText($('r-name').value.trim()) + ' さん</dd></div><div><dt>生年月日</dt><dd>' + bd + '</dd></div><div><dt>身分証</dt><dd>' + idVal() + '</dd></div>' +
-        '<div><dt>受け取り方</dt><dd>' + (phone ? '本人のスマホ' : '受付用のカード') + '</dd></div>';
+      // 二重受給の確認の結果（台帳で自動。職員確認の人だけ、名前と生年月日の照合も）
+      $('r-dup-result').innerHTML = '<span class="ms" aria-hidden="true">check_circle</span><div><b>二重受給の確認：問題ありません</b>' +
+        '<span>このアドレスは本人確認の Credential を持ち、有効な所在の Credential を持っていません（台帳で確認）</span>' +
+        (staff ? '<span>名前と生年月日の照合：同じ人の登録はありません</span>' : '') + '</div>';
+      $('r-summary').innerHTML = '<div><dt>名前</dt><dd>' + escapeText($('r-name').value.trim()) + ' さん</dd></div><div><dt>生年月日</dt><dd>' + bd + '</dd></div><div><dt>本人確認</dt><dd>' + escapeText(idVal()) + '</dd></div>' +
+        '<div><dt>過ごす場所</dt><dd>' + (isHome() ? '在宅避難・車中泊' : '避難所の中') + '</dd></div>' +
+        '<div><dt>受け取り方</dt><dd>' + (phone ? '本人のスマホ' : '受付用のカード') + '</dd></div>' +
+        '<div><dt>支援金</dt><dd>1日 ' + usd(D.daily) + '（' + EXTEND_TO + 'まで）</dd></div>';
       var who = $('r-name').value.trim() || '本人', by = sig(phone), term = '受付端末が委任で送る';
-      // 本人確認の Credential は選んだ身分証で分ける（07・03「給付の根拠」）。
-      // 身分証あり：IDブリッジが自分のアカウントで FLOOD26:ID:VERIFIED を Batch の前に単独で出す（発行者が別の主体のため）。
+      // 本人確認の Credential は確かめ方で分ける（07・03「給付の根拠」）。
+      // IDブリッジ：IDブリッジが自分のアカウントで FLOOD26:ID:VERIFIED を、アドレスが決まったあと Batch の前に単独で出す（PPIDごとに1つのアドレスだけ）。
       // 身分証なし：市の発行用が FLOOD26:ID:STAFF を出し、受付端末が委任で送る。Batch ② は内側の上限8件に達している（Credential 1＋受諾2＋エスクロー5）ので、VERIFIED と同じく Batch の前に置く
-      var staff = idVal().indexOf('身分証なし') >= 0;
-      var idCred = staff ? 'FLOOD26:ID:STAFF' : 'FLOOD26:ID:VERIFIED';
+      var idCred = staff ? 'FLOOD26:ID:STAFF' : 'FLOOD26:ID:VERIFIED', loc = locOf(isHome());
       var idTx = staff ? { t: 'CredentialCreate', from: ACC.issuer, to: who, what: '本人確認 ' + idCred + '（職員が確認）', by: term }
-        : { t: 'CredentialCreate', from: ACC.idBridge, to: who, what: '本人確認 ' + idCred, by: 'IDブリッジが単独で送る' };
+        : { t: 'CredentialCreate', from: ACC.idBridge, to: who, what: '本人確認 ' + idCred, by: 'IDブリッジが単独で送る（照会とアドレスの確認のあと）' };
       // 給付エスクロー：在所の期間7日分。Batch ② に最大5本、残りの2本は給付用だけの Batch ③ で続けて作る（04「受付の Batch」）
       $('r-ledger').innerHTML = ledger('本人確認の Credential と受付の Batch 3件（Batch は市町村の名前で受付端末が送る）', [
         { label: 'Batch の前 本人確認の Credential', txs: [idTx] },
@@ -534,22 +586,22 @@
           { t: 'DelegateSet', from: who, to: ACC.shelter, what: 'Payment を委任（受け取りの集金）', by: by },
           { t: 'DelegateSet', from: who, to: ACC.terminal, what: 'CredentialAccept を委任（在所の延長）', by: by }] },
         { label: 'Batch ② 給付', txs: [
-          { t: 'CredentialCreate', from: ACC.issuer, to: who, what: '所在 FLOOD26:LOC:S01', by: term },
+          { t: 'CredentialCreate', from: ACC.issuer, to: who, what: '所在 ' + loc, by: term },
           { t: 'CredentialAccept', from: who, to: '', what: '所在', by: by },
           { t: 'CredentialAccept', from: who, to: '', what: '本人確認 ' + idCred, by: by },
-          { t: 'EscrowCreate', from: ACC.grant, to: who, what: DAILY + ' 市分MPT × 5本（1〜5日目）', by: term }] },
+          { t: 'EscrowCreate', from: ACC.grant, to: who, what: fmt(D.daily) + ' 市分MPT × 5本（1〜5日目）', by: term }] },
         { label: 'Batch ③ 残りの日の給付', txs: [
-          { t: 'EscrowCreate', from: ACC.grant, to: who, what: DAILY + ' 市分MPT × 2本（6・7日目）', by: term }] }
+          { t: 'EscrowCreate', from: ACC.grant, to: who, what: fmt(D.daily) + ' 市分MPT × 2本（6・7日目）', by: term }] }
       ]);
     }
   }
   // 開くたびに入力を空にする。例は placeholder で示す（UXハーネス H05）
   function idVal() { return document.querySelector('input[name="r-id"]:checked').value; }
-  function resetReg() { document.querySelector('input[name="r-id"]').checked = true; $('r-name').value = ''; $('r-birth').value = ''; clearError('r-name'); clearError('r-birth'); document.querySelector('input[name="r-how"][value="phone"]').checked = true; }
+  function resetReg() { document.querySelector('input[name="r-id"]').checked = true; document.querySelector('input[name="r-stay"]').checked = true; $('r-name').value = ''; $('r-birth').value = ''; clearError('r-name'); clearError('r-birth'); document.querySelector('input[name="r-how"][value="phone"]').checked = true; }
   $('open-reg').addEventListener('click', function () { resetReg(); S.reg = 1; render(); window.scrollTo(0, 0); document.querySelector('input[name="r-id"]:checked').focus(); });
   function exitReg() { S.reg = null; render(); $('open-reg').focus(); }
   function requestExit() {
-    if ($('r-name').value || $('r-birth').value || idVal() !== '運転免許証' || S.reg > 1) $('quit-dialog').showModal();
+    if ($('r-name').value || $('r-birth').value || idVal() !== document.querySelector('input[name="r-id"]').value || isHome() || S.reg > 1) $('quit-dialog').showModal();
     else exitReg();
   }
   $('close-reg').addEventListener('click', requestExit);
@@ -557,6 +609,7 @@
   $('quit-confirm').addEventListener('click', function () { $('quit-dialog').close(); exitReg(); });
   function focusStep() {
     var step = document.querySelector('#reg-steps [aria-current="step"]');
+    if (!step) return;
     step.tabIndex = -1;
     step.focus();
     step.scrollIntoView({ block: 'nearest' });
@@ -581,8 +634,13 @@
     if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== dd || y < 1900 || dt > new Date(2026, 11, 3)) return null;
     return y + '年' + m + '月' + dd + '日';
   }
-  // 名前と生年月日の両方が一致する人を、重複とみなす（UXハーネス H09）
-  function dupOf(name, birth) { return S.people.filter(function (p) { return p.name.replace(/\s/g, '') === name.replace(/\s/g, '') && p.birth === birth; })[0]; }
+  // 二重受給の確認（模擬）。本来は台帳で「アドレスが本人確認の Credential を持ち、どの市町村の有効な所在の Credential も持っていない」ことを確かめる。
+  // デモでは、すでに所在のある人（この避難所の在所者と、ほかの避難所のデモの市民）と名前・生年月日が同じなら、
+  // IDブリッジの人は「IDブリッジが別のアドレスに本人確認の Credential を出し済み」、職員確認の人は「名前と生年月日の照合で一致」として止める（UXハーネス H09）
+  function dupOf(name, birth) {
+    var others = D.initialPeople().filter(function (p) { return p.shelter !== SHELTER.id; });
+    return S.people.concat(others).filter(function (p) { return p.name.replace(/\s/g, '') === name.replace(/\s/g, '') && p.birth === birth; })[0];
+  }
   $('reg-next').addEventListener('click', function () {
     if (off(this)) { toast('本人のスマホのQRを読み取ると進めます'); return; }
     if (S.reg === 1) {   // 名前と生年月日は必須（UXハーネス H05）
@@ -591,30 +649,63 @@
       validateField('r-birth', birthOf(birth) ? '' : /^[0-9０-９]{8}$/.test(birth) ? '日付を確認してください。' : '生年月日を数字8桁で入力してください。');
       var invalid = $('reg').querySelector('[aria-invalid="true"]');
       if (invalid) { invalid.focus(); return; }
-      // 重複の確認は手順にせず、ここで自動で照合する。重複したときだけ止める（2026-12-03 ユーザー指摘）
+    }
+    if (S.reg === 2) {   // アドレスが決まったら、二重受給を台帳で自動で確かめる。手順にはせず、問題があるときだけ止める（2026-12-03 ユーザー指摘）
       var dup = dupOf($('r-name').value.trim(), birthOf($('r-birth').value));
       if (dup) { openDup(dup); return; }
     }
     if (S.reg < 3) { S.reg++; render(); focusStep(); return; }
     var phone = document.querySelector('input[name="r-how"]:checked').value === 'phone';
     var name = $('r-name').value.trim();
-    S.people.push({ id: 'p' + (S.people.length + 1), name: name, birth: birthOf($('r-birth').value), how: phone ? 'phone' : 'card', until: '12月10日', order: null });
+    S.people.push({ id: 'p' + (S.people.length + 1), shelter: SHELTER.id, name: name, birth: birthOf($('r-birth').value), how: phone ? 'phone' : 'card', home: isHome(), until: EXTEND_TO, balance: 0, order: null });
     exitReg(); toast(name + ' さんを受け付けました');
   });
   document.querySelectorAll('input[name="r-how"]').forEach(function (r) { r.addEventListener('change', render); });
   $('r-name').addEventListener('input', function () { if (this.value.trim()) clearError(this.id); });
   $('r-birth').addEventListener('input', function () { if (birthOf(this.value)) clearError(this.id); renderReg(); });
-  // 重複のダイアログ
+  // 二重受給で止めるダイアログ
   var dupId = null;
   function openDup(dup) {
-    dupId = dup.id;
-    $('dup-text').textContent = 'この避難所に、同じ名前・生年月日の人がいます（' + dup.name + ' さん ／ ' + dup.birth + ' ／ ' + (dup.how === 'phone' ? '本人のスマホ' : '受付用のカード') + ' ／ 在所の期限 ' + dup.until + '）。記録を開いて、同じ人か確かめてください。';
-    $('dup-dialog').showModal(); $('dup-open').focus();
+    var here = S.people.indexOf(dup) >= 0, place = here ? SHELTER.name : D.shelters.filter(function (x) { return x.id === dup.shelter; })[0].name;
+    var who = dup.name + ' さん ／ ' + dup.birth + ' ／ ' + place + ' ／ 在所の期限 ' + dup.until;
+    dupId = here ? dup.id : null;
+    $('dup-title').textContent = isStaff() ? '同じ名前・生年月日の記録があります' : 'すでに受け付けている人です';
+    $('dup-text').textContent = isStaff()
+      ? '名前と生年月日が同じ人に、有効な所在の Credential があります（' + who + '）。記録を開いて、同じ人か確かめてください。'
+      : 'IDブリッジは、この人の本人確認の Credential をすでに別のアドレスに出しています。そのアドレスに有効な所在の Credential があります（' + who + '）。';
+    $('dup-open').hidden = !here;
+    $('dup-dialog').showModal(); (here ? $('dup-open') : $('dup-fix')).focus();
   }
   function closeDup() { $('dup-dialog').close(); dupId = null; }
-  $('dup-dialog').addEventListener('cancel', function (e) { e.preventDefault(); closeDup(); $('r-name').focus(); });
-  $('dup-fix').addEventListener('click', function () { closeDup(); $('r-name').focus(); });
+  $('dup-dialog').addEventListener('cancel', function (e) { e.preventDefault(); closeDup(); focusStep(); });
+  $('dup-fix').addEventListener('click', function () { closeDup(); S.reg = 1; render(); $('r-name').focus(); });
   $('dup-open').addEventListener('click', function () { var id = dupId; closeDup(); S.reg = null; S.selected = null; openPerson(id, false); });
+
+  // ---------- 受け取りの確認 ----------
+  // 受け取ると、届いた分の代金を在所者の支援金から集め、事業者との交換の Batch を送る。取り消せない（返金は作らない。04「受け取り」）。
+  // そのため押す前に、業者・品目ごとの届いた数・届かなかった分を並べて確かめてもらう（2026-12-10 受け取りの取り消しを外した代わり）
+  var recvIdx = null;
+  function openReceive(i) {
+    var d = S.deliveries[i], got = {}, lost = {};
+    Object.keys(d.items).forEach(function (k) { var n = gotQty(d, k); if (n) got[k] = n; if (d.items[k] - n) lost[k] = d.items[k] - n; });
+    recvIdx = i;
+    $('recv-dialog-title').textContent = d.vendor + 'から受け取りますか？';
+    $('recv-dialog-items').innerHTML = '<div><dt>届いた数</dt><dd>' + (count(got) ? text(got) : '<span class="muted">なし</span>') + '</dd></div>' +
+      (count(lost) ? '<div><dt>届かなかった分</dt><dd>' + text(lost) + '<small class="muted sub-line">代金は集めません。翌日の希望用品として伝え直してもらいます</small></dd></div>' : '');
+    $('recv-dialog').showModal(); $('recv-cancel').focus();
+  }
+  function closeReceive() { $('recv-dialog').close(); var i = recvIdx; recvIdx = null; return i; }
+  $('recv-cancel').addEventListener('click', function () { var i = closeReceive(); refocus('#deliveries [data-receive="' + i + '"]'); });
+  $('recv-dialog').addEventListener('cancel', function (e) { e.preventDefault(); var i = closeReceive(); refocus('#deliveries [data-receive="' + i + '"]'); });
+  $('recv-confirm').addEventListener('click', function () {
+    var i = closeReceive(), dv = S.deliveries[i], short = Object.keys(dv.items).some(function (k) { return gotQty(dv, k) < dv.items[k]; });
+    // 集めた額を本人の残高から引く。届かなかった分のお金は本人の残高に残り、翌日以降に使える（04「受け取り」4）
+    var paid = onPrev(function () { return deliveryTxs(i, true).amounts; });
+    Object.keys(paid).forEach(function (id) { var q = person(id); if (q) q.balance = round((q.balance || 0) - paid[id]); });
+    dv.received = true; dv.at = hhmm(S.min); render();
+    refocus('#deliveries [data-receive]') ; if (!document.querySelector('#deliveries [data-receive]')) refocus('#dist-rows [data-give]');
+    toast(short ? '届いた数で受け取りました。届かなかった分の代金は集めません' : '受け取りました');
+  });
 
   function openPerson(id, editing, trigger) {
     S.view = 'people'; S.selected = id; S.editingPerson = !!editing;
@@ -658,7 +749,7 @@
       if (off(sv)) { toast('品目を1つ以上選んでください'); return; }
       var p = person(sv.dataset.save), d2 = S.draft[p.id], o = {};
       Object.keys(d2).forEach(function (k) { if (d2[k]) o[k] = d2[k]; });
-      p.order = o; p.byStaff = true; delete S.draft[p.id];
+      p.order = o; p.byStaff = true; p.staffId = STAFF_ID; delete S.draft[p.id];
       // まだ入力していない次のカードの人を選ぶ（UXハーネス H07）
       var next = S.people.filter(function (q) { return q.how === 'card' && !q.order; })[0];
       S.editingPerson = !!next;
@@ -682,13 +773,7 @@
     var ex = t.closest('[data-extend]');
     if (ex) { var pe = person(ex.dataset.extend); pe.until = EXTEND_TO; S.extended[pe.id] = true; render(); $('person-title').focus(); toast(san(pe) + 'の在所を' + EXTEND_TO + 'まで延長しました'); return; }
     var rec = t.closest('[data-receive]');
-    if (rec) {
-      var dv = S.deliveries[Number(rec.dataset.receive)], short = Object.keys(dv.items).some(function (k) { return gotQty(dv, k) < dv.items[k]; });
-      dv.received = true; dv.at = hhmm(S.min); render(); refocus('#deliveries [data-unreceive="' + rec.dataset.receive + '"]');
-      toast(short ? '届いた数で受け取りました。届かなかった分の代金は集めません' : '受け取りました'); return;
-    }
-    var unr = t.closest('[data-unreceive]');
-    if (unr) { var du = S.deliveries[Number(unr.dataset.unreceive)]; du.received = false; du.at = ''; render(); refocus('#deliveries [data-receive="' + unr.dataset.unreceive + '"]'); toast('受け取りを取り消しました'); return; }
+    if (rec) { openReceive(Number(rec.dataset.receive)); return; }
     var gq = t.closest('[data-got]');
     if (gq) {
       var a3 = gq.dataset.got.split(':'), d3 = S.deliveries[Number(a3[0])], k3 = a3[1];
@@ -715,10 +800,16 @@
   function arrive() {
     var buy = buyQty(), alloc = allocate(buy);   // 届く配達は、スタッフが決めた購入する数から作る（UXハーネス H01）
     S.deliveries = VENDORS.filter(function (v) { return count(alloc[v.id]); }).map(function (v) { return { vendor: v.name, items: alloc[v.id], ok: {}, diff: {}, received: false, at: '' }; });
-    var fundUse = count(rowFund(buy));
+    var rf = rowFund(buy), fundUse = round(Object.keys(rf).reduce(function (a, k) { return a + rf[k]; }, 0)), pl = plan();
     S.prev = { people: S.people.map(function (p) { return Object.assign({}, p, { order: p.order ? Object.assign({}, p.order) : null }); }), buy: S.buy, fundBase: S.fundBase, fundUse: fundUse };
-    S.fundBase -= fundUse;
-    S.people.forEach(function (p) { p.order = ORDERS_DAY2[p.id] ? Object.assign({}, ORDERS_DAY2[p.id]) : null; p.byStaff = false; });
+    // 基金分の枠は、使って減った分を市町村が補充する（08「基金分の配分」）。12月4日の購入は在所者数 × 1人あたりの枠に戻った状態で始める
+    S.fundBase = FUND_INIT(S.people.length);
+    S.people.forEach(function (p) {
+      // 19:00 に発注に含めた人は、その日の給付エスクローを完了させたので、市分が本人の残高に入っている（集金は受け取りのとき）。
+      // 含めなかった人の市分は完了させず、失効して給付用に戻る（04「19:00の発注」）
+      if (payable(p, pl)) p.balance = D.available(p);
+      p.order = ORDERS_DAY2[p.id] ? Object.assign({}, ORDERS_DAY2[p.id]) : null; p.byStaff = false; delete p.staffId;
+    });
     S.confirmed = null;
     S.buy = null; S.draft = {}; S.extended = {}; S.editingPerson = false;
     S.closed = false; S.arrived = true; S.min = ARRIVE;

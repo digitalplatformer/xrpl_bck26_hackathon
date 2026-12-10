@@ -313,6 +313,13 @@ body.is-reg :is(.demo,.demo-show){display:none}
 .reg-dialog{color:var(--text-main);border:0}
 .reg-dialog::backdrop{background:rgba(15,23,42,.4)}
 .reg-dialog h2:first-child{margin-top:0}
+/* 受付の「アドレスの確認」の署名の結果（QRを読んだあと）。読み取りの枠の中なので白い面にし、印は普通の大きさ（2026-12-10） */
+.scan .result{background:var(--white);text-align:left;align-self:stretch}
+.scan .result .ms{font-size:24px;color:var(--success)}
+/* 受け取りの確認のダイアログ：届いた数・届かなかった分（2026-12-10。受け取りの取り消しを外した代わり） */
+.recv-kv{margin-top:var(--space-16)}
+.recv-kv dd{text-align:right}
+.recv-kv .sub-line{display:block;margin-top:var(--space-4);font-size:var(--dns-14)}
 @media(max-width:600px){
   .reg-page,.reg-foot{--page-x:var(--space-16)}
   .reg-body{padding:var(--space-16)}
@@ -392,7 +399,7 @@ body.is-reg :is(.demo,.demo-show){display:none}
 /* ほしい物：判断に使う数（伝えた人・支援金・締め切り）を、文章に埋めず「今日」と同じ数字のカードで示す（2026-12-04 ユーザー指摘「文字でだらだら」） */
 .facts{grid-template-columns:repeat(3,minmax(0,1fr))}
 /* 比率の帯：全体に対する割合を指す記号。人数と支援金の2か所だけに使う（意味の外で使わない）。
-   地の帯 gray-100 は白に対して弱いが、全体の量は横の「/ 60 pt」で文字でも示すので、意図した例外とする */
+   地の帯 gray-100 は白に対して弱いが、全体の量は横の「/ 4人」などの文字でも示すので、意図した例外とする */
 .meter{margin-top:var(--space-12);height:8px;border-radius:999px;background:var(--gray-100);overflow:hidden}
 .meter > span{display:block;height:100%;border-radius:999px;background:var(--primary)}
 .meter.is-over > span{background:var(--danger)}
@@ -426,7 +433,6 @@ body.is-reg :is(.demo,.demo-show){display:none}
 .delivery.is-received .delivery-head{margin-bottom:var(--space-8)}
 .recv-sum{font-size:var(--dns-16);line-height:var(--lh-dns)}
 .recv-lost{margin-top:var(--space-4);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--danger)}
-.lock-note{margin-top:var(--space-12);font-size:var(--dns-14)}
 .delivery.is-received .delivery-foot{justify-content:flex-start;margin-top:var(--space-12)}
 /* 配る：名前は在所者の名簿と同じ幅とリンク。渡したかの列は印か理由 */
 .dist{table-layout:fixed}
@@ -443,7 +449,7 @@ body.is-reg :is(.demo,.demo-show){display:none}
 .due-actions{margin-top:var(--space-16)}
 .pending-list .how small{display:block;margin-top:var(--space-4);font-size:var(--dns-14);color:var(--gray-600)}
 
-/* 代理入力の「今日伝えられる量」：避難者アプリのゲージと同じ規則・同じ見た目（詳細に pt は出さない）。0のときも入れ物の形が見えるよう枠を付ける */
+/* 代理入力の「今日伝えられる量」：受益者アプリのゲージと同じ規則・同じ見た目（詳細に額は出さない）。0のときも入れ物の形が見えるよう枠を付ける */
 .intake-form .allowance{margin-top:var(--space-16)}
 .allowance-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 var(--space-8);font-size:var(--dns-14);line-height:var(--lh-dns);color:var(--gray-600)}
 .allowance-head .state{color:var(--text-main);font-weight:700}
