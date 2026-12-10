@@ -2,20 +2,22 @@
 // 1行目：「デモ用の操作」・見る画面（市町村・避難所・受益者アプリ）・言語の切り替え・たたむボタン
 // 2行目：その画面の場面（各ページの #demo-bar の中に .demo-scenes として書く）＋ 台帳の記録の切り替え（ここで足す）
 // 使い方：<aside class="demo" id="demo-bar" data-app="shelter" data-root="../../"> … </aside>
-//   data-app：いまの画面（municipality / shelter / beneficiary）
+//   data-app：いまの画面（donor / municipality / shelter / beneficiary / supplier）
 //   data-root：リポジトリの最上位への相対パス
 //   data-tools="none"：台帳の記録の切り替えと言語の切り替えを出さない（台帳の記録も英語の辞書もない「お金の流れ」用）
 (function () {
   var bar = document.getElementById('demo-bar');
   if (!bar) return;
   var root = bar.dataset.root || '', here = bar.dataset.app || '';
-  // 見る画面。仕組みの上流から順に並べる（市町村 → 避難所 → 受益者アプリ。県は扱わない）
+  // 見る画面。仕組みの上流から順に並べる（寄付者 → 市町村 → 避難所 → 受益者アプリ → 事業者。県は扱わない）
   // 「お金の流れ」（explainer/money-flow）は hackathon/ の外に残したので、ここからはリンクしない
   var tools = bar.dataset.tools !== 'none';
   var apps = [
+    ['donor', '寄付者', 'dashboard/donor/'],
     ['municipality', '市町村', 'dashboard/municipality/'],
     ['shelter', '避難所', 'dashboard/shelter/'],
-    ['beneficiary', '受益者アプリ', 'beneficiary-app/']
+    ['beneficiary', '受益者アプリ', 'beneficiary-app/'],
+    ['supplier', '事業者', 'dashboard/supplier/']
   ];
   var links = apps.map(function (a) {
     return '<a href="' + root + a[2] + '"' + (a[0] === here ? ' aria-current="page"' : '') + '>' + a[1] + '</a>';
