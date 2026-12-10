@@ -102,10 +102,6 @@ html[lang="en"] #content td.nw.name{white-space:normal}
 @media(min-width:1700px){#content{--content-measure:80rem}}
 
 @media(min-width:761px){
-  #content :is(.roster-columns,.grant-columns,.amount-columns,.delivery-columns){table-layout:fixed}
-  .roster-columns thead th:first-child{width:34%}
-  .roster-columns th:nth-child(2){width:18%}
-  .roster-columns td{overflow-wrap:anywhere}
   .grant-columns{min-inline-size:44rem}
   .grant-columns th:nth-child(4){width:16%}
   .amount-columns{min-inline-size:38rem}
@@ -259,7 +255,7 @@ html:lang(en) .flow-body{block-size:calc(var(--h) + var(--space-32))}
 .area-label{display:grid;justify-items:center;translate:-50% -50%;font-size:var(--xs);line-height:var(--lh-xs)}
 .area-label b{display:flex;gap:var(--space-4);align-items:baseline;font-size:var(--dns-14);line-height:var(--lh-dns)}
 /* 避難所：白い丸の印と名前。名前は在所者の画面へのリンク */
-.map-pin{display:flex;gap:var(--space-8);align-items:center;translate:calc(var(--space-12) / -2) -50%;font-size:var(--dns-14);line-height:var(--lh-dns);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.map-pin{display:flex;gap:var(--space-8);align-items:center;translate:calc(var(--space-12) / -2) -50%;font-size:var(--dns-14);line-height:var(--lh-dns);font-weight:700}
 #content .map-pin{color:var(--text-main)}
 .map-pin::before{content:"";flex:none;inline-size:var(--space-12);block-size:var(--space-12);border-radius:50%;background:var(--white);box-shadow:0 0 0 3px var(--gray-900)}
 /* 地図の出典（Esri の利用条件で表示が必要）。地図の外の右下に小さく */
@@ -267,6 +263,8 @@ html:lang(en) .flow-body{block-size:calc(var(--h) + var(--space-32))}
 
 /* 避難所 × 換金日の表：避難所名と換金日は割らない（「12月／4日」「A市立第一／小学校」になっていた） */
 #content .day-columns td:nth-child(-n+2){white-space:nowrap}
+/* 被害スコアの履歴：短い値ばかりなので折り返さない */
+#content .score-columns td{white-space:nowrap}
 /* 日ごとの支払いの表：日付の列を割らない（予算の使用率の CSS を消したときに一緒に消していたので戻す） */
 #content .limit-columns td:first-child{white-space:nowrap}
 /* 支払先・避難所の名前は語の途中で割らない（「事業／者X」になっていた） */
@@ -280,20 +278,11 @@ html:lang(en) .flow-body{block-size:calc(var(--h) + var(--space-32))}
 .payment-periods button{font:inherit;color:var(--text-main);background:var(--white);border:1px solid var(--gray-600);border-radius:var(--radius-8);padding:var(--space-8) var(--space-12);cursor:pointer}
 .payment-periods button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--white);font-weight:700}
 
-.roster-toggle{display:inline-flex;align-items:baseline;gap:var(--space-8);text-align:start;font:inherit;color:var(--primary);border:0;background:none;padding:0;cursor:pointer}
-.roster-toggle::before{content:"";flex:none;width:.45em;height:.45em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg)}
-.roster-toggle[aria-expanded="true"]::before{transform:rotate(45deg)}
-#content .roster-members td:first-child{padding-inline-start:calc(var(--cell-x) + var(--space-16))}
-.roster-members{background:var(--canvas)}
-.roster-columns tbody th{text-align:start;background:var(--white)}
 @media(min-width:761px) and (max-width:1350px){
-  #content:has(.return-result) .section-body td.nw:not(.n){white-space:normal}
-  #content:has(.return-result) .shelter-grants :is(th,td){padding-inline:var(--space-8)}
+  #content:has(.expiry-top) .section-body td.nw:not(.n){white-space:normal}
+  #content:has(.expiry-top) .shelter-grants :is(th,td){padding-inline:var(--space-8)}
 }
 
-.roster-columns tr:has(.roster-toggle[aria-expanded="true"]) > :is(th,td){background:var(--primary);color:var(--white)}
-.roster-toggle[aria-expanded="true"]{color:var(--white)}
-.roster-toggle:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 
 .split-figure{--branch-gap:var(--space-32);margin:0;box-sizing:border-box;inline-size:min(100%,var(--content-measure,56rem));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;padding:var(--space-24);color:var(--text-main)}
 .split-figure figcaption,.split-figure li{display:grid;gap:var(--space-4)}
@@ -306,7 +295,25 @@ html:lang(en) .flow-body{block-size:calc(var(--h) + var(--space-32))}
 .split-figure li::before{content:"";position:absolute;left:0;width:var(--space-24);height:50%;box-sizing:border-box;border-left:2px solid var(--gray-600)}
 .split-figure li:first-child::before{top:50%;border-top:2px solid var(--gray-600)}
 .split-figure li:last-child::before{bottom:50%;border-bottom:2px solid var(--gray-600)}
+/* 行き先が3つ以上のとき：間の行は縦線を通し、横の枝を足す（個人のページの給付の行き先） */
+.split-figure li:not(:first-child,:last-child)::before{top:0;height:100%}
+.split-figure li:not(:first-child,:last-child)::after{content:"";position:absolute;left:0;top:50%;width:var(--space-24);border-top:2px solid var(--gray-600)}
 .split-figure strong{font-size:var(--std-24);line-height:1.2}
 .split-figure small{font-size:var(--dns-14);font-weight:400}
 #content details.allocation-detail{inline-size:100%;margin:0}
 #content .allocation-detail .table-wrap{inline-size:100%;margin-block-start:var(--space-12)}
+
+/* 給付を出す（給付と期限・回収）：避難者・対象日・額・ボタンを1行に並べ、狭いときは折り返す */
+#content .grant-form{display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-16);margin-block-end:var(--space-16)}
+#content .grant-form .field{margin:0;display:grid;gap:var(--space-8);font-weight:700}
+#content .grant-form .field + .field{margin:0}
+#content .grant-form select{min-height:48px;padding-inline:var(--space-12);border:1px solid var(--gray-600);border-radius:8px;background:var(--white);font-weight:400}
+#content .grant-form-amount{margin:0;min-height:48px;display:flex;align-items:center;gap:var(--space-8)}
+#content .grant-form-error{flex-basis:100%;margin:0;color:var(--danger);font-weight:700}
+
+/* 事業者の換金：申請の表の下に換金のボタン */
+#content .cash-action{margin:var(--space-16) 0 0}
+#content .section-body > .ledger{justify-self:stretch}
+#content .cash-checks{margin:var(--space-16) 0 0;font-size:var(--dns-14)}
+#content .nw-id{white-space:nowrap}
+#content .fact-note{display:block;margin-top:var(--space-8);font-size:var(--dns-14);font-weight:400;color:var(--text-sub,var(--gray-600))}

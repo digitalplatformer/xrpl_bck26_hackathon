@@ -13,11 +13,11 @@
   // 「お金の流れ」（explainer/money-flow）は hackathon/ の外に残したので、ここからはリンクしない
   var tools = bar.dataset.tools !== 'none';
   var apps = [
-    ['donor', '寄付者', 'dashboard/donor/'],
-    ['municipality', '市町村', 'dashboard/municipality/'],
-    ['shelter', '避難所', 'dashboard/shelter/'],
-    ['beneficiary', '受益者アプリ', 'beneficiary-app/'],
-    ['supplier', '事業者', 'dashboard/supplier/']
+    ['donor', '寄付者', 'dashboard/donor/index.html'],
+    ['municipality', '市町村', 'dashboard/municipality/index.html'],
+    ['shelter', '避難所', 'dashboard/shelter/index.html'],
+    ['beneficiary', '受益者アプリ', 'beneficiary-app/index.html'],
+    ['supplier', '事業者', 'dashboard/supplier/index.html']
   ];
   var links = apps.map(function (a) {
     return '<a href="' + root + a[2] + '"' + (a[0] === here ? ' aria-current="page"' : '') + '>' + a[1] + '</a>';
