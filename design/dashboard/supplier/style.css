@@ -1,0 +1,2 @@
+/* 事業者の画面の色。市町村は深い赤茶、避難所は紺、事業者は深い緑で識別する（白地 7.6:1） */
+:root{--primary:#2F5D3A;--primary-container:#DCEBDF;--canvas:#F6F8F5}
