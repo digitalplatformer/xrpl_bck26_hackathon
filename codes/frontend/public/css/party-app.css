@@ -8,3 +8,5 @@
 /* 換金の申請の表：列が多いので、セルの左右の余白を詰める */
 #content .cash-table :is(th,td){padding-inline:var(--space-12)}
 #content span.nw{white-space:nowrap}
+/* 市町村トップの財源と給付の状況：3つを1行に並べる（狭い幅では縦に並べる） */
+@media (min-width:761px){#content .section-body > .facts.facts-3{grid-template-columns:repeat(3,minmax(0,1fr))}}

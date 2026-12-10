@@ -46,63 +46,19 @@ function overview() {
   );
 }
 
-// 財源と給付の状況：財源（RLUSD）がいくらあり、どれだけ払ったか。市分MPT（給付）がどこにあるか（給付用・エスクロー・本人）
+// 財源と給付の状況：財源の残高（RLUSD）、エスクロー中の給付（まだ引き出されていない市分MPT）、事業者に支払済み（RLUSD）
 function fundsStatus() {
   const now = Date.parse(ov.now);
-  // 財源（RLUSD）：当初は setup が送った額。残高は台帳の残高。支払済みは当初 − 残高（換金で事業者に払った分）
-  const src = [
-    ["市の自主財源", world.demo.ownFundsRlusd, ov.ownFundsRlusd],
-    ["子ども基金", sum(world.donations.map((d) => d.rlusd)), ov.fundReceiver.rlusd],
-  ];
-  const budget = sum(src.map((x) => x[1])), balance = sum(src.map((x) => x[2]));
-  // 市分MPT（給付）：給付用への補充 ＝ 給付用の残高 ＋ エスクロー中 ＋ 本人に渡した（失効した分は給付用に戻っている）
-  const escrows = ov.citizens.flatMap((c) => c.escrows);
-  const amt = (f) => round(sum(escrows.filter(f).map((e) => e.amount)));
-  const holding = amt((e) => e.state === "pending" && Date.parse(e.cancelAfter) > now);
-  const expired = amt((e) => e.state === "pending" && Date.parse(e.cancelAfter) <= now);
-  const finished = amt((e) => e.state === "finished");
-  const cancelled = amt((e) => e.state === "cancelled");
-  const benefit = round(sum(ov.shelters.map((s) => s.benefitBalance)));
-  const refill = world.demo.refillUsd ? round(sum(Object.values(world.demo.refillUsd))) : round(benefit + holding + expired + finished);
-  const inHand = round(sum(ov.citizens.map((c) => c.cityBalance ?? 0)));
-  // 基金分MPT：寄付で発行した分のうち、まだ配分していない分と避難所の枠
-  const fundIssued = sum(world.donations.map((d) => d.fundMpt));
-  const shelterFund = round(sum(ov.shelters.map((s) => s.fundBalance)));
+  const budget = world.demo.ownFundsRlusd + sum(world.donations.map((d) => d.rlusd));
+  const balance = round(ov.ownFundsRlusd + ov.fundReceiver.rlusd);
+  const holding = round(sum(ov.citizens.flatMap((c) => c.escrows).filter((e) => e.state === "pending" && Date.parse(e.cancelAfter) > now).map((e) => e.amount)));
   return section(
     "財源と給付の状況",
     facts([
-      ["財源の残高", fmt(balance), `RLUSD ／ ${fmt(budget)}`],
+      ["財源の残高", fmt(balance), "RLUSD"],
+      ["エスクロー中の給付", fmt(holding), "MPT"],
       ["事業者に支払済み", fmt(round(budget - balance)), "RLUSD"],
-      ["本人に渡した給付", fmt(finished), "MPT"],
-      ["エスクロー中（まだ引き出されていない）", fmt(holding), "MPT"],
-    ]) +
-      table(
-        ["財源", "当初（RLUSD）", "事業者に支払済み（RLUSD）", "残高（RLUSD）"],
-        [...src.map(([name, b, bal]) => [name, fmt(b), fmt(round(b - bal)), fmt(bal)]), ["合計", fmt(budget), fmt(round(budget - balance)), fmt(balance)]],
-        [1, 2, 3],
-      ) +
-      table(
-        ["市分MPT（給付）", "額（MPT）", "説明"],
-        [
-          ["給付用に補充した", fmt(refill), "setup が発行用から避難所ごとの給付用に送った額"],
-          ["給付用に残っている", fmt(benefit), "まだ給付エスクローに入れていない額（失効して戻った分を含む）"],
-          ["エスクロー中", fmt(holding), "受付で作った給付のうち、まだ引き出されていない額（これからの日・今日の分）"],
-          ["失効（戻し待ち）", fmt(expired), "期限を過ぎたが、まだキーパーが戻していない額"],
-          ["本人に渡した", fmt(finished), `19:00 の発注で完了した額。うち本人の手元に残っている額 ${fmt(inHand)}`],
-          ["失効して給付用に戻った", fmt(cancelled), "伝えなかった日の分（給付用に残っている額に含む）"],
-        ],
-        [1],
-      ) +
-      table(
-        ["基金分MPT（子ども基金）", "額（MPT）", "説明"],
-        [
-          ["寄付で発行した", fmt(fundIssued), "寄付の Batch で基金の受け取り用に入った額"],
-          ["まだ配分していない", fmt(ov.fundReceiver.fundMpt), "基金の受け取り用に残っている額"],
-          ["避難所の枠に残っている", fmt(shelterFund), "配分したうち、まだおむつの割引に使っていない額"],
-        ],
-        [1],
-      ) +
-      note("1 MPT ＝ 1 USD。財源の残高は台帳の残高（自主財源用・基金の受け取り用）。事業者への支払いは換金で、MPT × 倍率の RLUSD を払う。"),
+    ], "facts-3"),
   );
 }
 
