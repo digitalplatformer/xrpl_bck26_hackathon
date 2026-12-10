@@ -77,7 +77,7 @@ export interface World {
   deadlines: { discountEnd: string; fundRedeemDeadline: string; t2City: string; cityRedeemDeadline: string };
   donations: Donation[];
   /** デモの値（--amount-scale を掛けた後の値） */
-  demo: { ownFundsRlusd: number; refillPerShelterUsd: number; dailyBenefitUsd: number; amountScale: number };
+  demo: { ownFundsRlusd: number; refillUsd: Record<ShelterId, number>; dailyBenefitUsd: number; amountScale: number };
 }
 
 /** 鍵の名前 → seed。鍵の名前は World.accounts のパス（`donor`、`shelters.S01.reception`、`citizens.C01` など） */
