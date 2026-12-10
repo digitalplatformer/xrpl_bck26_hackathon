@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "source": "/Users/harukaodabp/Desktop/ハッカソン用/bck2026-hackathon/beneficiary-app/index.html",
+  "diagrams": [
+    {
+      "key": "diagram-0",
+      "tag": "svg",
+      "label": "",
+      "structureHash": "6327dee41b62a2384b71bcb11dc5fa8803fa2c802bb612a1723820806005a55e",
+      "styleHash": "0127252485950aac73f68206ff39665c734bd799162497994c1c93f363ae7c49",
+      "resources": []
+    },
+    {
+      "key": "diagram-1",
+      "tag": "svg",
+      "label": "",
+      "structureHash": "1c71a3fc30d18bf316754ac885ed8be8b2bfe2ea8bac729407d2421d2b72ff5f",
+      "styleHash": "0127252485950aac73f68206ff39665c734bd799162497994c1c93f363ae7c49",
+      "resources": []
+    },
+    {
+      "key": "diagram-2",
+      "tag": "svg",
+      "label": "",
+      "structureHash": "c135e243ff985135ca75460a23866ff401cdb1d774c797672b3ae097d9381913",
+      "styleHash": "0127252485950aac73f68206ff39665c734bd799162497994c1c93f363ae7c49",
+      "resources": []
+    }
+  ],
+  "uncertain": []
+}

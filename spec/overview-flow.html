@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>全体構成</title>
+<style>
+body{margin:0;padding:24px;background:var(--background,#fff);color:var(--foreground,#171717);font-family:var(--font-sans,system-ui,sans-serif);font-size:16px;line-height:1.7}
+h2{font-size:19px;margin:28px 0 10px}
+h2:first-child{margin-top:0}
+p.lead{margin:0 0 12px;color:var(--muted-foreground,#666)}
+.wrap{overflow-x:auto}
+svg{width:100%;min-width:640px;height:auto;display:block}
+.box{fill:var(--card,#fff);stroke:var(--border,#d4d4d4);stroke-width:1.5}
+.box.main{stroke:var(--foreground,#171717);stroke-width:2}
+.box.sub{fill:var(--muted,#f4f4f5)}
+.t1{font-weight:700;font-size:15px;fill:var(--foreground,#171717)}
+.t2{font-size:12px;fill:var(--muted-foreground,#666)}
+.lbl{font-size:12px;fill:var(--foreground,#171717);paint-order:stroke;stroke:var(--background,#fff);stroke-width:5px;stroke-linejoin:round}
+.num{font-size:11px;font-weight:700;fill:var(--background,#fff)}
+.a{fill:none;stroke-width:2.2}
+.c1{stroke:var(--chart-1,#2563eb)} .c2{stroke:var(--chart-2,#16a34a)}
+.cd{stroke:var(--muted-foreground,#888);stroke-dasharray:5 4}
+.cx{stroke:var(--foreground,#171717)}
+.ck{stroke:var(--destructive,#dc2626);stroke-dasharray:6 4}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0;font-size:14px;color:var(--muted-foreground,#666)}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--border,#e5e5e5);padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted-foreground,#666);font-size:14px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}
+.steps .n{width:24px;height:24px;border-radius:50%;color:var(--background,#fff);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.steps b{font-size:16px}
+.steps p{margin:2px 0 0;font-size:15px;color:var(--muted-foreground,#666)}
+</style></head><body>
+
+<h2>全体の流れ</h2>
+<p class="lead">市町村の給付金は避難者へ、寄付者の寄付は（市町村を通して）避難所へ届く。番号はおおまかな順番。</p>
+
+<div class="wrap">
+<svg viewBox="0 0 960 450" role="img" aria-label="全体の流れ">
+<defs>
+  <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--chart-1,#2563eb)"/></marker>
+  <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--chart-2,#16a34a)"/></marker>
+  <marker id="mx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--foreground,#171717)"/></marker>
+  <marker id="md" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--muted-foreground,#888)"/></marker>
+</defs>
+
+<path class="a c2" d="M220,75 L308,75" marker-end="url(#m2)"/>
+<path class="a c1" d="M380,122 L190,298" marker-end="url(#m1)"/>
+<path class="a c2" d="M480,122 L480,298" marker-end="url(#m2)"/>
+<path class="a cd" d="M282,322 L358,322" marker-end="url(#md)"/>
+<path class="a c1" d="M282,368 L358,368" marker-end="url(#m1)"/>
+<path class="a cd" d="M602,318 L678,318" marker-end="url(#md)"/>
+<path class="a cx" d="M602,362 L678,362" marker-start="url(#mx)" marker-end="url(#mx)"/>
+<path class="a cx" d="M770,298 L582,122" marker-start="url(#mx)" marker-end="url(#mx)"/>
+
+<rect class="box" x="20" y="40" width="200" height="70" rx="10"/>
+<text class="t1" x="120" y="70" text-anchor="middle">寄付者</text>
+<text class="t2" x="120" y="90" text-anchor="middle">子ども基金</text>
+
+<rect class="box main" x="310" y="30" width="340" height="90" rx="12"/>
+<text class="t1" x="480" y="64" text-anchor="middle" style="font-size:17px">市町村</text>
+<text class="t2" x="480" y="86" text-anchor="middle">市分MPT・基金分MPTを発行する</text>
+<text class="t2" x="480" y="104" text-anchor="middle">換金に応じ、お金の行き先を見せる</text>
+
+<rect class="box main" x="40" y="300" width="240" height="90" rx="12"/>
+<text class="t1" x="160" y="336" text-anchor="middle" style="font-size:17px">避難者</text>
+<text class="t2" x="160" y="358" text-anchor="middle">市分MPTを受け取り、</text>
+<text class="t2" x="160" y="374" text-anchor="middle">欲しい物を申告する</text>
+
+<rect class="box main" x="360" y="300" width="240" height="90" rx="12"/>
+<text class="t1" x="480" y="336" text-anchor="middle" style="font-size:17px">避難所</text>
+<text class="t2" x="480" y="358" text-anchor="middle">希望をまとめて購入し、</text>
+<text class="t2" x="480" y="374" text-anchor="middle">避難者に物資を渡す</text>
+
+<rect class="box main" x="680" y="300" width="240" height="90" rx="12"/>
+<text class="t1" x="800" y="336" text-anchor="middle" style="font-size:17px">事業者</text>
+<text class="t2" x="800" y="358" text-anchor="middle">物資を納品し、</text>
+<text class="t2" x="800" y="374" text-anchor="middle">受け取ったMPTを換金</text>
+
+<circle cx="264" cy="75" r="9" style="fill:var(--chart-2,#16a34a)"/><text class="num" x="264" y="79" text-anchor="middle">1</text>
+<text class="lbl" x="264" y="104" text-anchor="middle">寄付（RLUSD）</text>
+<text class="lbl" x="264" y="120" text-anchor="middle">（MPTに変換）</text>
+
+<circle cx="285" cy="210" r="9" style="fill:var(--chart-1,#2563eb)"/><text class="num" x="285" y="214" text-anchor="middle">2</text>
+<text class="lbl" x="268" y="206" text-anchor="end">給付金（市分MPT）</text><text class="lbl" x="268" y="222" text-anchor="end">避難者に毎日</text>
+
+<circle cx="480" cy="210" r="9" style="fill:var(--chart-2,#16a34a)"/><text class="num" x="480" y="214" text-anchor="middle">3</text>
+<text class="lbl" x="496" y="206">寄付の枠（基金分MPT）</text><text class="lbl" x="496" y="222">市町村が避難所に配分</text>
+
+<circle cx="320" cy="322" r="9" style="fill:var(--muted-foreground,#888)"/><text class="num" x="320" y="326" text-anchor="middle">4</text>
+<text class="lbl" x="320" y="288" text-anchor="middle">必要な物の申請</text>
+<circle cx="320" cy="368" r="9" style="fill:var(--chart-1,#2563eb)"/><text class="num" x="320" y="372" text-anchor="middle">5</text>
+<text class="lbl" x="320" y="418" text-anchor="middle">届いた物の支払い</text><text class="lbl" x="320" y="434" text-anchor="middle">（市分MPTで払う）</text>
+
+<circle cx="640" cy="318" r="9" style="fill:var(--muted-foreground,#888)"/><text class="num" x="640" y="322" text-anchor="middle">6</text>
+<text class="lbl" x="640" y="288" text-anchor="middle">物資の発注</text>
+<circle cx="640" cy="362" r="9" style="fill:var(--foreground,#171717)"/><text class="num" x="640" y="366" text-anchor="middle">7</text>
+<text class="lbl" x="640" y="418" text-anchor="middle">納品 ⇄ 支払い</text><text class="lbl" x="640" y="434" text-anchor="middle">（市分MPT＋基金分MPTで払う）</text>
+
+<circle cx="676" cy="210" r="9" style="fill:var(--foreground,#171717)"/><text class="num" x="676" y="214" text-anchor="middle">8</text>
+<text class="lbl" x="692" y="206">換金：MPT ⇄ RLUSD</text><text class="lbl" x="692" y="222">被害が大きい地区は上乗せ</text>
+<rect x="680" y="20" width="260" height="128" rx="10" style="fill:var(--muted,#f4f4f5);stroke:var(--chart-3,#f59e0b);stroke-width:2"/>
+<text x="696" y="46" style="font-size:13px;font-weight:700;fill:var(--foreground,#171717)">このアプリのポイント</text>
+<text class="t2" x="696" y="70" style="fill:var(--foreground,#171717)">被害が大きい地区には、</text>
+<text class="t2" x="696" y="88" style="fill:var(--foreground,#171717)">事業者が物資を届けにくい。</text>
+<text class="t2" x="696" y="106" style="fill:var(--foreground,#171717)">そこへ納品した事業者は、MPTの</text>
+<text class="t2" x="696" y="124" style="fill:var(--foreground,#171717)">換金のときに上乗せを受け取る。</text>
+</svg>
+</div>
+<div class="legend">
+  <span><i style="border-color:var(--chart-1,#2563eb)"></i>市分MPT（市町村のお金）</span>
+  <span><i style="border-color:var(--chart-2,#16a34a)"></i>基金分MPT・RLUSD（寄付者のお金）</span>
+  <span><i style="border-color:var(--foreground,#171717)"></i>市分MPTと基金分MPTの両方</span>
+  <span><i style="border-color:var(--muted-foreground,#888);border-top-style:dashed"></i>申請・発注（お金は動かない）</span>
+</div>
+
+<h2>各ステップの説明</h2>
+<ol class="steps">
+<li><span class="n" style="background:var(--chart-2,#16a34a)">1</span><div><b>寄付（寄付者 → 市町村）</b><p>寄付者がRLUSDを市町村に送る。同じ取引の中で、市町村はそのRLUSDを裏付けにした基金分MPTを発行する。寄付者と市町村が署名する1つの取引なので、それを見れば寄付がMPTに変わったことが分かる。寄付は避難所ではなく市町村に割り当てられる。使い道はおむつに限る。寄付者への返還はしない。</p></div></li>
+<li><span class="n" style="background:var(--chart-1,#2563eb)">2</span><div><b>給付金（市町村 → 避難者）</b><p>避難所の受付で、避難所にいることを確かめてから、市分MPTを1日1回分ずつ給付する。その日の分は19時に本人の残高に入る。使われなかった日の分は市町村に戻る。市分MPTの裏付けは、市町村の自主財源（RLUSD）。</p></div></li>
+<li><span class="n" style="background:var(--chart-2,#16a34a)">3</span><div><b>寄付の枠（市町村 → 避難所）</b><p>市町村が、①で発行した基金分MPTを避難所に枠として配分する。配分は避難所の在所者数などに応じて市町村が決め、枠が減った避難所には補充する。基金分MPTは避難者には渡さず、おむつの代金の半分を払うのに使う。</p></div></li>
+<li><span class="n" style="background:var(--muted-foreground,#888)">4</span><div><b>必要な物の申請（避難者 → 避難所）</b><p>避難者が、欲しい物（水・食料・おむつ）を避難所に伝える。アプリを持たない人の分は、避難所の代表者が代わりに伝える。お金は動かない。</p></div></li>
+<li><span class="n" style="background:var(--chart-1,#2563eb)">5</span><div><b>届いた物の支払い（避難者 → 避難所）</b><p>物資を受け取ったときに、届いた分だけを市分MPTで払う。おむつは代金の半分を避難所が基金分MPTで払うので、本人が払うのは残りの半分だけ。</p></div></li>
+<li><span class="n" style="background:var(--muted-foreground,#888)">6</span><div><b>物資の発注（避難所 → 事業者）</b><p>避難所が避難者の希望をまとめ、1日1回19時に事業者へ発注する。発注先は、在庫のある事業者で等分して決める。</p></div></li>
+<li><span class="n" style="background:var(--foreground,#171717)">7</span><div><b>納品と支払い（避難所 ⇄ 事業者）</b><p>事業者が物資を納め、避難所が市分MPTと基金分MPTで代金を払う。納品と支払いは両者が署名する1つの取引で行い、品目と数量を台帳に記録する。</p></div></li>
+<li><span class="n" style="background:var(--foreground,#171717)">8</span><div><b>換金（事業者 ⇄ 市町村）</b><p>事業者は、受け取ったMPTを市町村に返してRLUSDを受け取る。受け取る額は、MPTの額に納品先の避難所の倍率（被害の大きさに応じて1・1.5・2）を掛けたもの。市分は市町村の自主財源から、基金分は預かった寄付から払う。品目の一覧にない物は換金できない。</p></div></li>
+</ol>
+
+<h2>2種類のお金の違い</h2>
+<table>
+<tr><th></th><th><span class="sw" style="background:var(--chart-1,#2563eb)"></span>市分MPT</th><th><span class="sw" style="background:var(--chart-2,#16a34a)"></span>基金分MPT</th></tr>
+<tr><td>出どころ</td><td>市町村の自主財源</td><td>寄付者のRLUSD</td></tr>
+<tr><td>誰が持つ</td><td>避難者</td><td>避難所（避難者には渡さない）</td></tr>
+<tr><td>条件</td><td>避難所にいること</td><td>おむつだけ（代金の半分）</td></tr>
+<tr><td>使い残し</td><td>日ごとに市町村へ戻る</td><td>寄付者には戻さない（市町村に残る）</td></tr>
+</table>
+</body></html>

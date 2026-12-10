@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "source": "/Users/harukaodabp/Desktop/ハッカソン用/bck2026-hackathon/beneficiary-app/index.html",
+  "diagrams": [
+    {
+      "key": "diagram-0",
+      "tag": "svg",
+      "label": "",
+      "structureHash": "a17092c55356e8ce87c37cccf7ed61b58ab01c898c460414edd12dadbb2ac835",
+      "styleHash": "456ebb41dc08e1a47eff1c47ddf77005ade20d91d615dbb8ef5d1e150ccea816",
+      "resources": []
+    },
+    {
+      "key": "diagram-1",
+      "tag": "svg",
+      "label": "",
+      "structureHash": "8cdc51811b74edaf199fb4d9739e1057ae33e4269e8f504e2d52834a88097a3f",
+      "styleHash": "33e22eaaa218b16b67403bd956adb5fec1e6b0db64b766a3d7cd4b76a05c9ff2",
+      "resources": []
+    },
+    {
+      "key": "diagram-2",
+      "tag": "svg",
+      "label": "",
+      "structureHash": "8cdc51811b74edaf199fb4d9739e1057ae33e4269e8f504e2d52834a88097a3f",
+      "styleHash": "33e22eaaa218b16b67403bd956adb5fec1e6b0db64b766a3d7cd4b76a05c9ff2",
+      "resources": []
+    },
+    {
+      "key": "diagram-3",
+      "tag": "svg",
+      "label": "",
+      "structureHash": "8cdc51811b74edaf199fb4d9739e1057ae33e4269e8f504e2d52834a88097a3f",
+      "styleHash": "40fd33c4fc85a970f44bad7346e55e00671d92375ebf17b359b527c9e16e5a22",
+      "resources": []
+    }
+  ],
+  "uncertain": []
+}

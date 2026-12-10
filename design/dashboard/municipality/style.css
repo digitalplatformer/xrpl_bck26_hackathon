@@ -1,0 +1,312 @@
+/* Match the shelter’s Inter numerals, including dates and inline amounts. */
+@font-face{
+  font-family:"Municipal numerals";
+  src:local("Inter Regular"),local("Inter"),local("Arial");
+  font-weight:400;
+  unicode-range:U+0030-0039,U+FF10-FF19;
+}
+@font-face{
+  font-family:"Municipal numerals";
+  src:local("Inter Bold"),local("Inter-Bold"),local("Arial Bold");
+  font-weight:700;
+  unicode-range:U+0030-0039,U+FF10-FF19;
+}
+body{font-family:"Municipal numerals",var(--font)}
+.num{font-family:Inter,Arial,sans-serif}
+:root{--primary:#823B2D;--primary-container:#F2E1DB;--canvas:#FAF7F5;
+  /* 子ども基金（基金分）の色。棒・経路図・凡例で同じ1色を使う（R-012）。白い面に対して 5.8:1、市の色とは明度で区別 */
+  --fund:#596778}
+#content{min-inline-size:0}
+#content .section-body{display:grid;justify-items:start;gap:var(--block-gap);min-width:0}
+#content .section-body > *{max-inline-size:100%}
+#content .table-wrap{inline-size:fit-content;max-inline-size:100%;overflow-x:auto}
+#content table{width:auto;font-variant-numeric:tabular-nums}
+#content td{white-space:normal}
+#content td.nw{white-space:nowrap}
+#content td.n{white-space:nowrap}
+/* 見出しは、広さが足りないときだけ文節の切れ目（「注文に含まれた／人への給付」・「（」の前・英語の語間）で折り返す。和文の語の途中では割らない。
+   auto-phrase に対応しないブラウザでは keep-all（2026-12-09 表の右端が切れていたため） */
+#content th{white-space:normal;word-break:keep-all;word-break:auto-phrase}
+/* 英語表示では、名前の列（避難所名など）を語の切れ目で折り返してよい（和文の短い値は .nw のまま） */
+html[lang="en"] #content td.nw.name{white-space:normal}
+#content .note{max-inline-size:46em}
+#content .facts{max-inline-size:60rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
+#content .facts dd{white-space:nowrap;font-variant-numeric:tabular-nums}
+#content .section + .summary{margin-block-start:var(--section-gap)}
+@media(min-width:761px){
+  #content .facts:has(.grant-breakdown){grid-template-columns:minmax(0,1fr)}
+  .stat:has(.grant-breakdown){
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,2fr);
+    column-gap:var(--card-pad);
+    align-content:center;
+  }
+  .stat:has(.grant-breakdown) dt{grid-area:1/1;align-self:end}
+  .stat:has(.grant-breakdown) dd{display:contents}
+  .grant-total{grid-area:2/1;align-self:start;margin-top:var(--space-12)}
+  .stat .grant-breakdown{grid-area:1/2/3/3;align-self:center;margin:0;white-space:normal}
+}
+#content .facts a{color:var(--primary)}
+.grant-breakdown{
+  display:grid;
+  gap:var(--space-4);
+  margin-top:var(--space-12);
+  font-size:var(--dns-14);
+  font-weight:400;
+  line-height:var(--lh-std-16);
+  color:var(--gray-700);
+}
+.grant-timing{display:block;white-space:normal}
+#content .section + details{margin-top:var(--group-gap)}
+#menu-toggle{display:none}
+#content .back{display:inline-block;margin-bottom:var(--space-16)}
+#content a{color:var(--primary);text-underline-offset:3px}
+#content details{margin-top:var(--space-16);inline-size:fit-content;max-width:100%}
+#content summary{color:var(--primary);cursor:pointer;padding-block:var(--space-8)}
+#content .pill{margin-top:var(--space-12)}
+#content form{display:grid;gap:var(--space-12);width:fit-content;max-width:100%;margin-top:var(--space-12)}
+#content form label{display:grid;gap:var(--space-4)}
+#content form :is(select,input){font:inherit;padding:var(--space-8)}
+@media(max-width:760px){
+ .app{display:block}.side{padding:var(--space-16);gap:var(--space-12)}
+ #menu-toggle{display:flex;justify-content:space-between;background:var(--primary-container);color:var(--primary)}
+ #menu-toggle::after{content:"▾"}
+ #menu-toggle[aria-expanded="true"]::after{content:"▴"}
+ #menu-toggle[aria-expanded="false"] + ul{display:none}
+ .nav ul{margin-top:var(--space-12)}
+ #content .facts{grid-template-columns:1fr}
+ #content .stat{display:flex;align-items:center;justify-content:space-between;gap:var(--space-16);padding:var(--space-16) var(--space-24)}
+ #content .stat dd{margin:0;font-size:var(--std-24)}
+ #content{--section-gap:var(--space-32);--cell-x:var(--space-16)}
+ .nav button{min-height:44px}.main{padding:var(--space-24) var(--space-16)}
+}
+#content fieldset{border:0;padding:0;margin:0}
+#content fieldset label{display:inline-flex;align-items:center;padding:var(--space-8);gap:var(--space-4)}
+@media(max-width:760px){.side{position:static;height:auto}}
+
+@media(min-width:761px){
+  /* Eight-column records and the overview share one reading width. */
+  #content{--content-measure:56rem}
+  /* 台帳の記録の列を出すとき（デモ用）は、ページ全体の読む幅を広げる。見出し・数字・表が同じ幅のまま並ぶ */
+  body.show-ledger #content{--content-measure:80rem}
+  body.show-ledger #content > .summary{max-inline-size:none}
+  #content > :is(.page-head,.summary,.section,.table-wrap){
+    inline-size:min(100%,var(--content-measure));
+  }
+  #content .section-body{grid-template-columns:minmax(0,1fr)}
+  #content .section-body > .table-wrap{inline-size:100%}
+  #content .section-body > .facts{inline-size:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #content table{inline-size:100%}
+}
+/* 広い画面（幅 1700px 以上）では読む幅を広げる（2026-12-08 ユーザー指示「1920 のときはもっと横幅を使っていい」）。見出し・数字・表・図は同じ幅のまま（R-048） */
+@media(min-width:1700px){#content{--content-measure:80rem}}
+
+@media(min-width:761px){
+  #content :is(.roster-columns,.grant-columns,.amount-columns,.delivery-columns){table-layout:fixed}
+  .roster-columns thead th:first-child{width:34%}
+  .roster-columns th:nth-child(2){width:18%}
+  .roster-columns td{overflow-wrap:anywhere}
+  .grant-columns{min-inline-size:44rem}
+  .grant-columns th:nth-child(4){width:16%}
+  .amount-columns{min-inline-size:38rem}
+  .delivery-columns{min-inline-size:46rem}
+  .delivery-columns th:first-child{width:28%}
+}
+
+.shelter-balances tbody tr:last-child{font-weight:700}
+.shelter-balances th{white-space:normal}
+.shelter-balances th small{font-size:var(--xs);line-height:var(--lh-xs)}
+#content .shelter-grants :is(th,td):is(:first-child,:nth-child(5)),
+.shelter-grants th :is(span,small),.shelter-grants th:nth-child(2){white-space:nowrap}
+#content .shelter-grants :is(th,td){padding-inline:var(--space-12)}
+/* おむつ割引を使った購入：7列あるので、列の左右の余白を詰めて本文の幅に収める */
+#content .purchase-columns :is(th,td){padding-inline:var(--space-12)}
+#content .purchase-columns :is(th,td):first-child{padding-inline-start:var(--space-24)}
+#content .purchase-columns :is(th,td):nth-last-child(2){padding-inline-end:var(--space-24)}
+@media(min-width:761px) and (max-width:1199px){
+  #content .shelter-balances :is(th,td){padding-inline:var(--space-16)}
+  #content .shelter-grants :is(th,td){padding-inline:var(--space-8)}
+}
+
+#content > :not(.page-head) + .section{margin-block-start:var(--section-gap)}
+#content .section:has(> .section-body > .note:only-child) > .section-head{margin-block-end:var(--space-8)}
+
+.date-control{margin-top:var(--space-16);display:grid;gap:var(--space-8)}
+.date-control label{display:flex;align-items:baseline;gap:var(--space-8);font-size:var(--dns-14)}
+.date-control strong{color:var(--primary)}
+.date-control input{width:100%;min-width:0;padding:var(--space-8) var(--space-12);border:1px solid var(--gray-600);border-radius:var(--radius-8);color:var(--text-main);background:var(--white);font:inherit;font-weight:700}
+.date-control button{justify-self:start;color:var(--primary);font:inherit;font-size:var(--dns-14);text-decoration:underline;background:none;border:0;cursor:pointer}
+
+@media(min-width:761px){
+  .main{padding-inline-start:var(--space-48)}
+}
+@media(min-width:1200px){
+  .main{padding-inline-start:var(--space-64)}
+}
+/* 被害に応じた支払い（2026-12-08 ユーザーと決定）。準拠：spacing-system・type-scale・check-contrast・dataviz・remove-ai-look
+   財源 → A市 → 事業者。帯は4本だけ：左は財源の色（R-012：基金＝--fund、市＝--primary）、右は払う A市の色で、物資代（無地）と倍率で増えた分（斜線）に分ける。
+   避難所は A市の箱の中の行。帯と端の棒は SVG（横は％、縦は px）、文字と箱は SVG の上に重ねた HTML */
+.payment-flow{width:100%;margin:0;font-size:var(--dns-14);overflow-x:auto}
+@media(min-width:761px){
+  #content > .section:has(.payment-flow){inline-size:100%}
+  .payment-flow.card{padding-inline:var(--space-12)}
+}
+/* 無地＝物資代・斜線＝倍率で増えた分。帯と横棒で同じ見た目にする（原則 §8） */
+.payment-flow{--goods:#898989;--hatch-line:var(--gray-700);--hatch-ground:var(--gray-50);
+  --hatch:repeating-linear-gradient(-45deg,var(--hatch-line) 0 2.5px,var(--hatch-ground) 2.5px 6px)}
+/* 狭い幅では文字と帯が重なるので、40rem より狭いときは地図と同じく横にスクロール */
+.flow-body{position:relative;container-type:inline-size;block-size:var(--h);min-inline-size:min(100%,40rem)}
+html:lang(en) .flow-body{block-size:calc(var(--h) + var(--space-32))}
+.flow-ribbons{position:absolute;inset:0;inline-size:100%;block-size:var(--h);overflow:visible}
+.flow-ribbons .fund{fill:var(--source-fund)}.flow-ribbons .city{fill:var(--source-city)}
+.flow-ribbons path.fund,.flow-ribbons path.city{opacity:.32}
+.flow-ribbons .payer{fill:var(--text-main)}
+.flow-ribbons .pay{fill:var(--goods)}
+.flow-ribbons .pay-extra{fill:url(#flow-hatch)}
+.flow-ribbons .hatch-ground{fill:var(--hatch-ground)}.flow-ribbons .hatch-line{fill:var(--hatch-line)}
+.flow-body > div{position:absolute;inset-block-start:var(--y);translate:0 -50%;display:grid;gap:var(--space-4);font-variant-numeric:tabular-nums}
+.flow-body small{color:var(--gray-700);font-size:var(--xs);line-height:var(--lh-xs)}
+.flow-body strong{font-size:var(--std-20);line-height:var(--lh-dns);white-space:nowrap}
+/* 財源：棒から 12px 離して右寄せ。名前・支払済み額・財源の残額 */
+.flow-source{inset-inline-end:calc(100% - var(--x-src) + .6cqi + var(--space-24));inline-size:calc(var(--x-src) - .6cqi - var(--space-24));text-align:end;justify-items:end;grid-template-columns:minmax(0,1fr)}
+.flow-source strong{margin-block-start:var(--space-8)}
+.flow-source small{word-break:keep-all;text-wrap:balance}
+.flow-body > .flow-payer-box{inset-inline-start:var(--x-box-l);inline-size:calc(var(--x-box-r) - var(--x-box-l));box-sizing:border-box;gap:0;background:var(--white)}
+.flow-city-total{text-align:center;display:grid;align-content:center;min-block-size:var(--paid-height);gap:var(--space-8);padding:var(--space-12) var(--space-4);background:var(--white);border:1px solid var(--gray-600)}
+.flow-city-total h3{margin:0;font-size:var(--std-16);color:var(--primary)}
+.flow-city-detail{padding:var(--space-16)}
+.flow-detail-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-8) var(--space-24);margin-block-end:var(--space-24)}
+.flow-city-detail h4{margin:0;font-size:var(--std-16)}
+.flow-source .balance-track{margin-block-start:var(--space-8)}
+.balance-track{display:block;inline-size:min(100%,8rem);height:var(--space-8);background:var(--gray-100)}
+.balance-track i{display:block;height:100%;background:var(--source-city)}
+.fund .balance-track i{background:var(--source-fund)}
+.flow-shelters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--space-48);list-style:none;margin:0;padding:0}
+.flow-shelters li{display:grid;grid-template-rows:subgrid;grid-row:span 4;align-content:start;gap:var(--space-8);min-inline-size:0}
+/* 英語では避難所名が長い。行の高さは帯の縮尺に効くので折り返さず、名前を省略記号で切る（金額は必ず見せる） */
+.flow-shelters li > *{min-inline-size:0}
+
+.flow-location-total{font-size:var(--std-20);white-space:nowrap}
+/* 避難所名のリンクは、地図の避難所名と同じ「濃い色＋下線」 */
+#content .flow-shelters li > a{color:var(--text-main);font-weight:700;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;}
+.flow-levels{color:var(--gray-700);line-height:var(--lh-dns);white-space:nowrap}
+/* 被害区分の印：地図の地区と同じ色（被害の色を地図の地の色に 62％ で重ねた色）。区分は文字でも出すので、印は補助 */
+.flow-level{display:flex;align-items:center;gap:var(--space-4)}
+.flow-levels{font-size:var(--xs);display:flex;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:var(--space-4) var(--space-12)}
+.flow-city-detail small{font-size:var(--xs);color:var(--gray-700);font-weight:400}
+.flow-city-detail{font-variant-numeric:tabular-nums}
+.flow-parts{margin:0;display:flex;flex-wrap:wrap;gap:var(--space-4) var(--space-12)}
+
+.flow-parts span{line-height:var(--lh-xs)}
+.flow-parts span::before{content:"";display:inline-block;inline-size:var(--space-12);block-size:var(--space-8);margin-inline-end:var(--space-4);background:var(--goods)}
+.flow-parts span+span::before{background:var(--hatch)}
+/* 印には細い縁を付ける。「被害なし」の色は白の上でも 1.2:1 で、面だけでは形が分からないため（CLAUDE.md §9）。縁と白 3.3:1 */
+.flow-level i{inline-size:var(--space-12);block-size:var(--space-12);box-sizing:border-box;border-radius:2px;border:1px solid color-mix(in srgb,var(--gray-900) 50%,var(--white))}
+.flow-level .d-none{background:color-mix(in srgb,var(--dmg-none) 62%,var(--map-land))}
+.flow-level .d-mid{background:color-mix(in srgb,var(--dmg-mid) 62%,var(--map-land))}
+.flow-level .d-big{background:color-mix(in srgb,var(--dmg-big) 62%,var(--map-land))}
+/* 横棒：物資代と倍率で増えた分を続けて描く。長さは全避難所で共通の縮尺 */
+.flow-bar{display:flex;block-size:var(--space-8)}
+.flow-measure{display:grid;align-content:start;gap:var(--space-4)}
+.flow-part-values{display:grid;grid-template-columns:var(--goods-share) minmax(0,1fr);font-variant-numeric:tabular-nums}
+.flow-part-values .no-extra{font-size:var(--xs);line-height:var(--lh-xs)}
+.flow-bar i{inline-size:var(--goods-share);display:block;background:var(--goods)}
+.flow-bar i.extra{inline-size:var(--extra-share);background:var(--hatch)}
+/* 事業者：端の棒から 12px 離して左寄せ */
+@container (max-width:40rem){
+  .flow-body :is(.flow-source,.flow-vendor) strong{font-size:var(--std-16)}
+  .flow-city-detail{padding-inline:var(--space-8)}
+}
+.flow-vendor{inset-inline-start:calc(var(--x-dst) + .6cqi + var(--space-24))}
+.payment-flow .payment-status{margin:0}
+.payment-status{font-size:var(--dns-14);color:var(--gray-700)}
+/* メーター：地の帯は同じ色の薄い段（dataviz）。地の帯と白の差は 3:1 未満だが、予算の額と使用率も文字で出すので帯は補助（意図した例外。1.28・1.34:1）。棒と地の帯は 基金 4.52:1・市 6.01:1 */
+.meter{display:block;block-size:var(--space-8);border-radius:var(--radius-8);overflow:hidden;background:var(--meter-track)}
+.meter i{display:block;block-size:100%;border-radius:var(--radius-8);background:var(--meter-fill);transition:inline-size .8s cubic-bezier(.2,0,0,1)}
+@starting-style{.meter i{inline-size:0}}
+@media (prefers-reduced-motion:reduce){.meter i{transition:none}}
+
+.partner-dialog{margin:auto;padding:var(--space-32)}
+#content .partner-dialog form{width:100%;gap:var(--space-24);margin-top:var(--space-16)}
+#content .partner-dialog .dialog-actions{margin:0}
+#content .partner-dialog .field input{padding-inline:var(--space-12)}
+#content button[data-open-register]{margin:0}
+#content .section:has([data-open-register]) + .note{margin-top:var(--space-24)}
+#content .partner-dialog .pill,#content button[data-delegate]{margin:0}
+
+#content > a + .page-head{margin-block-start:var(--space-24)}
+#content > .back + .page-head{margin-block-start:0}
+#content details[open] > summary + .table-wrap{margin-top:var(--space-16)}
+
+
+/* 地区の被害と避難所の換金倍率の地図（2026-12-08 ユーザー指示）。
+   色の意味＝地区の被害区分（なし・中・大。被害スコアから）。避難所の換金倍率は、その避難所がある地区の区分で決まる。1つの色相の明るさの段で、大きいほど濃い。
+   黄色は使わない（R-043）。市の赤茶（--primary＝市の自主財源）・基金の青灰（--fund）とは別の色相にする（同じ画面の経路図と意味がぶつからないように）。
+   下の地図が透けるよう面は半透明。隣り合う地区どうしの差は 3:1 に届かないが、境の白い線と、被害スコア・倍率の文字でも示すので、色は補助（意図した例外） */
+:root{--dmg-none:#F5E9DF;--dmg-mid:#E9A47A;--dmg-big:#B8461B;
+  /* 地図の地の色：タイルが読めないときだけ見える（Esri の淡いグレーの地図の地の色に合わせる） */
+  --map-land:#E8E8E8}
+.map-as-of{display:inline-block;margin-inline-start:var(--space-8);font-size:var(--dns-14);font-weight:400;color:var(--gray-700)}
+.rate-map{margin:0;inline-size:100%;overflow-x:auto}
+/* 地図は横 2200 × 縦 1232 の座標（ズーム15のタイルで約 2.1km × 1.2km 相当の範囲）。狭い幅では文字が重なるので、40rem より狭いときは横にスクロール */
+.map-canvas{position:relative;min-inline-size:min(100%,40rem);aspect-ratio:2200 / 1232;border-radius:var(--radius-16);overflow:hidden;background:var(--map-land)}
+.map-canvas canvas{position:absolute;inset:0;inline-size:100%;block-size:100%}
+.map-canvas svg{position:absolute;inset:0;inline-size:100%;block-size:100%}
+.map-canvas .district{stroke:var(--white);stroke-width:3;fill-opacity:.62}
+.map-canvas .d-none{fill:var(--dmg-none)}.map-canvas .d-mid{fill:var(--dmg-mid)}.map-canvas .d-big{fill:var(--dmg-big)}
+/* 地図の上の文字は、地図アプリと同じく白い縁取りで読ませる（面を足さない） */
+.map-canvas :is(.map-pin,.area-label){position:absolute;inset-inline-start:var(--x);inset-block-start:var(--y);color:var(--text-main);text-shadow:0 0 2px var(--white),0 0 2px var(--white),0 0 4px var(--white);white-space:nowrap}
+.area-label{display:grid;justify-items:center;translate:-50% -50%;font-size:var(--xs);line-height:var(--lh-xs)}
+.area-label b{display:flex;gap:var(--space-4);align-items:baseline;font-size:var(--dns-14);line-height:var(--lh-dns)}
+/* 避難所：白い丸の印と名前。名前は在所者の画面へのリンク */
+.map-pin{display:flex;gap:var(--space-8);align-items:center;translate:calc(var(--space-12) / -2) -50%;font-size:var(--dns-14);line-height:var(--lh-dns);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#content .map-pin{color:var(--text-main)}
+.map-pin::before{content:"";flex:none;inline-size:var(--space-12);block-size:var(--space-12);border-radius:50%;background:var(--white);box-shadow:0 0 0 3px var(--gray-900)}
+/* 地図の出典（Esri の利用条件で表示が必要）。地図の外の右下に小さく */
+.map-credit{margin-block-start:var(--space-4);text-align:end;color:var(--gray-700);font-size:var(--xs);line-height:var(--lh-xs)}
+
+/* 避難所 × 換金日の表：避難所名と換金日は割らない（「12月／4日」「A市立第一／小学校」になっていた） */
+#content .day-columns td:nth-child(-n+2){white-space:nowrap}
+/* 日ごとの支払いの表：日付の列を割らない（予算の使用率の CSS を消したときに一緒に消していたので戻す） */
+#content .limit-columns td:first-child{white-space:nowrap}
+/* 支払先・避難所の名前は語の途中で割らない（「事業／者X」になっていた） */
+#content .shelter-balances td:first-child{white-space:nowrap}
+
+/* 画面には出さず、読み上げには残す */
+.visually-hidden{position:absolute !important;inline-size:1px;block-size:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+
+
+.payment-periods{display:flex;flex-wrap:wrap;gap:var(--space-8)}
+.payment-periods button{font:inherit;color:var(--text-main);background:var(--white);border:1px solid var(--gray-600);border-radius:var(--radius-8);padding:var(--space-8) var(--space-12);cursor:pointer}
+.payment-periods button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--white);font-weight:700}
+
+.roster-toggle{display:inline-flex;align-items:baseline;gap:var(--space-8);text-align:start;font:inherit;color:var(--primary);border:0;background:none;padding:0;cursor:pointer}
+.roster-toggle::before{content:"";flex:none;width:.45em;height:.45em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.roster-toggle[aria-expanded="true"]::before{transform:rotate(45deg)}
+#content .roster-members td:first-child{padding-inline-start:calc(var(--cell-x) + var(--space-16))}
+.roster-members{background:var(--canvas)}
+.roster-columns tbody th{text-align:start;background:var(--white)}
+@media(min-width:761px) and (max-width:1350px){
+  #content:has(.return-result) .section-body td.nw:not(.n){white-space:normal}
+  #content:has(.return-result) .shelter-grants :is(th,td){padding-inline:var(--space-8)}
+}
+
+.roster-columns tr:has(.roster-toggle[aria-expanded="true"]) > :is(th,td){background:var(--primary);color:var(--white)}
+.roster-toggle[aria-expanded="true"]{color:var(--white)}
+.roster-toggle:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+.split-figure{--branch-gap:var(--space-32);margin:0;box-sizing:border-box;inline-size:min(100%,var(--content-measure,56rem));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;padding:var(--space-24);color:var(--text-main)}
+.split-figure figcaption,.split-figure li{display:grid;gap:var(--space-4)}
+/* ラベルは文節の切れ目で折り返す（「市が用意した基／本分」のように語の途中で割らない） */
+.split-figure :is(figcaption,li) > span{word-break:auto-phrase}
+.split-figure figcaption{position:relative;padding-inline-end:var(--branch-gap)}
+.split-figure figcaption::after{content:"";position:absolute;right:0;top:50%;width:var(--space-24);border-top:2px solid var(--gray-600)}
+.split-figure ul{list-style:none;padding:0;margin:0}
+.split-figure li{position:relative;padding:var(--space-12) 0 var(--space-12) var(--branch-gap)}
+.split-figure li::before{content:"";position:absolute;left:0;width:var(--space-24);height:50%;box-sizing:border-box;border-left:2px solid var(--gray-600)}
+.split-figure li:first-child::before{top:50%;border-top:2px solid var(--gray-600)}
+.split-figure li:last-child::before{bottom:50%;border-bottom:2px solid var(--gray-600)}
+.split-figure strong{font-size:var(--std-24);line-height:1.2}
+.split-figure small{font-size:var(--dns-14);font-weight:400}
+#content details.allocation-detail{inline-size:100%;margin:0}
+#content .allocation-detail .table-wrap{inline-size:100%;margin-block-start:var(--space-12)}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "project": ".",
+  "files": [
+    "index.html",
+    "style.css",
+    "app.js",
+    "DESIGN.md"
+  ],
+  "html": "index.html",
+  "css": "style.css",
+  "usability_review": {
+    "enabled": true,
+    "task": "避難所のスタッフが、今日の状況と次にやることを確かめ、スマホのない在所者の足りない物を聞いて代わりに入力し、新しく来た人を受け付け、在所者が伝えた足りない物の集計を見て支援金の範囲で購入する数を決め、19:00の購入のあとに届いた物資を確かめて受け取り、足りなかった分も含めて在所者に配る"
+  }
+}
