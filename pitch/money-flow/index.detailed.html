@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money flow</title>
+<style>
+  :root {
+    --bg: #f4f1ec;
+    --ink: #1d1d1f;
+    --sub: #3a3734;
+    --muted: #8a8580;
+    --line: #ddd5cb;
+    --red: #c8382f;
+    --blue: #2f5fa8;
+    --gray: #77716b;
+  }
+  html, body { margin: 0; background: var(--bg); overflow: hidden; }
+  #stage {
+    position: absolute; left: 0; top: 0;
+    width: 1920px; height: 1080px; overflow: hidden;
+    transform-origin: 0 0;
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink); background: var(--bg);
+  }
+  .abs { position: absolute; }
+
+  /* 見出し */
+  #title { left: 80px; top: 34px; font-size: 36px; font-weight: 700; letter-spacing: .02em; }
+  #subtitle { left: 80px; top: 86px; font-size: 18px; color: var(--muted); }
+  #chips { right: 40px; top: 44px; display: flex; gap: 10px; }
+  .chip { font-size: 18px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid #cfc7bd; color: var(--muted); background: #fff; }
+  .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  /* 図 */
+  #diagram { position: absolute; inset: 0; }
+  svg#lines { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .card {
+    position: absolute; box-sizing: border-box; background: #fff; border-radius: 18px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 10px 28px rgba(70,50,30,.07);
+    padding: 22px 26px;
+  }
+  .circle {
+    position: absolute; width: 150px; height: 150px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 10px 28px rgba(70,50,30,.07);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .nt { font-size: 27px; font-weight: 700; }
+  .ns { font-size: 16px; color: var(--muted); margin-top: 4px; }
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 14px; border-radius: 10px; padding: 4px 8px; margin-left: -8px; margin-right: -8px; }
+  .row .lab { flex: 1; color: var(--muted); font-size: 17px; }
+  .val { font-weight: 700; font-size: 23px; font-variant-numeric: tabular-nums; }
+  .bal { position: absolute; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; }
+
+  .tk {
+    display: inline-block; flex: none; box-sizing: border-box; position: relative;
+    width: 34px; height: 22px; border: 3px solid currentColor; border-radius: 5px;
+    background: color-mix(in srgb, currentColor 14%, white);
+  }
+  .tk::after { content: ""; position: absolute; left: 8px; top: 2px; bottom: 2px; border-left: 2px dashed currentColor; }
+  .cn {
+    display: inline-block; flex: none; width: 24px; height: 24px; border-radius: 50%;
+    background: currentColor; box-shadow: inset 0 0 0 4px rgba(255,255,255,.4);
+  }
+  .red { color: var(--red); }
+  .blue { color: var(--blue); }
+  .gray { color: var(--gray); }
+
+  /* 給付エスクロー */
+  #escrow {
+    position: absolute; left: 610px; top: 140px; width: 420px; height: 210px; box-sizing: border-box;
+    border-radius: 18px; padding: 18px 22px;
+    background: repeating-linear-gradient(135deg, #ece5db 0 10px, #e5ddd2 10px 20px);
+  }
+  #escrow .nt { font-size: 21px; }
+  #slots { display: flex; gap: 18px; margin-top: 22px; }
+  .slot {
+    width: 108px; height: 98px; border-radius: 12px; box-sizing: border-box;
+    border: 2px dashed #c9bfb2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    background: rgba(255,255,255,.0);
+  }
+  .slot .d { font-size: 16px; color: var(--muted); font-weight: 600; }
+  .slot .st { font-size: 14px; color: var(--muted); height: 18px; }
+  .slot .tk { transition: none; }
+
+  /* 被害スコア */
+  .srow { display: grid; grid-template-columns: 1fr 70px 46px 64px; align-items: center; font-size: 18px; padding: 5px 10px; margin: 6px -10px 0; border-radius: 10px; }
+  .srow .sc { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .srow .cl { text-align: center; color: var(--muted); }
+  .srow .mu { text-align: right; font-weight: 700; }
+
+  /* 動くもの */
+  .fly { position: absolute; left: 0; top: 0; height: 32px; display: flex; align-items: center; gap: 8px; will-change: transform; z-index: 5; }
+  .fly b {
+    font-size: 18px; background: #fff; padding: 5px 11px; border-radius: 8px; white-space: nowrap;
+    box-shadow: 0 2px 10px rgba(0,0,0,.12);
+  }
+  .fly.pill b { color: var(--sub); font-weight: 600; border: 1.5px dashed #b9afa3; box-shadow: none; }
+
+  .note {
+    position: absolute; z-index: 4; font-size: 18px; color: #fff; background: var(--ink);
+    padding: 9px 15px; border-radius: 10px; white-space: nowrap; font-weight: 600;
+  }
+  .note.wrap { white-space: normal; width: 270px; line-height: 1.5; }
+  .badge {
+    position: absolute; z-index: 4; font-size: 19px; font-weight: 700; padding: 6px 14px; border-radius: 999px;
+    background: #fff; border: 2px solid var(--ink);
+  }
+
+  /* 倍率の比較 */
+  #veil { position: absolute; left: 0; top: 120px; width: 1310px; height: 960px; background: rgba(244,241,236,.82); z-index: 6; }
+  #compare {
+    position: absolute; left: 170px; top: 300px; width: 980px; z-index: 7; box-sizing: border-box;
+    background: #fff; border-radius: 22px; padding: 38px 46px 34px;
+    box-shadow: 0 2px 4px rgba(0,0,0,.05), 0 24px 60px rgba(70,50,30,.16);
+  }
+  #compare h3 { margin: 0 0 26px; font-size: 32px; }
+  .crow { display: grid; grid-template-columns: 300px 1fr 200px; align-items: center; gap: 18px; margin-top: 20px; }
+  .crow .who { font-size: 21px; font-weight: 600; }
+  .crow .who small { display: block; font-size: 16px; color: var(--muted); font-weight: 400; margin-top: 3px; }
+  .bar { height: 40px; border-radius: 8px; background: #bdb4a9; width: 0; }
+  .crow.hi .bar { background: var(--red); }
+  .crow .amt { font-size: 28px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .crow.hi .amt { color: var(--red); }
+  #compare .foot { margin-top: 28px; font-size: 19px; color: var(--sub); border-top: 1px solid #ece6de; padding-top: 18px; }
+
+  /* 説明の欄 */
+  .cap { position: absolute; left: 1350px; top: 160px; width: 520px; }
+  .cap .step { font-size: 18px; font-weight: 700; color: var(--red); letter-spacing: .08em; }
+  .cap h2 { font-size: 40px; line-height: 1.32; margin: 14px 0 22px; letter-spacing: .01em; }
+  .cap p { font-size: 25px; line-height: 1.75; color: var(--sub); margin: 0 0 18px; }
+  .cap .pt { font-size: 23px; line-height: 1.6; color: var(--sub); padding-left: 22px; border-left: 4px solid var(--red); margin: 18px 0; }
+  .cap .tx { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .cap .tx span { font-family: "SF Mono", Menlo, monospace; font-size: 16px; padding: 6px 12px; border-radius: 8px; background: #e9e3da; color: var(--sub); }
+  .cap .txl { font-size: 16px; color: var(--muted); margin-top: 30px; }
+  /* 操作ボタン */
+  #controls { position: absolute; left: 1350px; top: 975px; display: flex; align-items: center; gap: 14px; z-index: 10; }
+  #controls button {
+    font: inherit; font-size: 20px; font-weight: 600; padding: 12px 26px; border-radius: 12px; cursor: pointer;
+    border: 1.5px solid #cfc7bd; background: #fff; color: var(--ink);
+  }
+  #controls button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #controls button:disabled { opacity: .35; cursor: default; }
+  #controls .pos { font-size: 18px; color: var(--muted); margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .chip { cursor: pointer; }
+  .cap .sum { font-size: 27px; line-height: 1.6; margin: 22px 0; padding-left: 22px; border-left: 4px solid var(--ink); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="title" class="abs">Money flow</div>
+  <div id="subtitle" class="abs">Example: one resident at Shelter A, one supplier</div>
+  <div id="chips" class="abs">
+    <span class="chip">1 Funding</span><span class="chip">2 Benefits</span><span class="chip">3 Purchase</span><span class="chip">4 Redemption</span><span class="chip">5 Expiry</span>
+  </div>
+
+  <div id="diagram">
+    <svg id="lines" width="1920" height="1080"></svg>
+
+    <!-- 寄付者 -->
+    <div id="n-donor" class="circle" style="left:115px;top:140px"><div class="nt">Donor</div><div class="ns">Children's fund</div></div>
+    <div class="bal" id="b-donor" style="left:282px;top:196px"><span class="cn blue" id="a-donor"></span><span class="val" id="v-donor"></span></div>
+
+    <!-- A市 -->
+    <div id="n-city" class="card" style="left:80px;top:400px;width:450px;height:370px">
+      <div class="nt">City A</div>
+      <div class="row" id="r-own"><span class="cn red" id="a-own"></span><span class="lab">Own funds</span><span class="val" id="v-own"></span></div>
+      <div class="row" id="r-fundR"><span class="cn blue" id="a-fundR"></span><span class="lab">Donation account</span><span class="val" id="v-fundR"></span></div>
+      <div class="row" id="r-fundM"><span class="tk blue" id="a-fundM"></span><span class="lab">Fund MPT (diapers only)</span><span class="val" id="v-fundM"></span></div>
+      <div class="row" id="r-issue"><span class="tk red" id="a-issue"></span><span class="lab">City MPT for benefits</span><span class="val" id="v-issue"></span></div>
+    </div>
+
+    <!-- 被害スコア -->
+    <div id="n-score" class="card" style="left:80px;top:820px;width:450px;height:215px;padding-top:18px">
+      <div class="nt" style="font-size:21px">Damage score <span style="font-size:16px;color:var(--muted);font-weight:400">published by the city (API)</span></div>
+      <div class="srow" id="sr-a"><span>Shelter A · Z01</span><span class="sc">86</span><span class="cl">High</span><span class="mu">×2</span></div>
+      <div class="srow" id="sr-b"><span>Shelter B · Z02</span><span class="sc">47</span><span class="cl">Mid</span><span class="mu">×1.5</span></div>
+      <div class="srow" id="sr-c"><span>Shelter C · Z03</span><span class="sc">22</span><span class="cl">Low</span><span class="mu">×1</span></div>
+    </div>
+
+    <!-- 給付エスクロー -->
+    <div id="n-escrow">
+      <div id="escrow">
+        <div class="nt">Time-limited benefit escrows</div>
+        <div id="slots">
+          <div class="slot" id="slot1"><span class="d">Dec 4</span><span class="tk red" id="s1i"></span><span class="st" id="s1s"></span></div>
+          <div class="slot" id="slot2"><span class="d">Dec 5</span><span class="tk red" id="s2i"></span><span class="st" id="s2s"></span></div>
+          <div class="slot" id="slot3"><span class="d">Dec 6</span><span class="tk red" id="s3i"></span><span class="st" id="s3s"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 市民 -->
+    <div id="n-citizen" class="circle" style="left:1100px;top:130px"><div class="nt">Resident</div><div class="ns">checked in</div></div>
+    <div class="bal" id="b-cit" style="left:1118px;top:296px"><span class="tk red" id="a-cit"></span><span class="val" id="v-cit"></span></div>
+
+    <!-- 避難所 -->
+    <div id="n-shelter" class="card" style="left:870px;top:430px;width:400px;height:230px">
+      <div class="nt">Shelter A</div><div class="ns">District Z01 · heavy damage</div>
+      <div class="row" id="r-shFund"><span class="tk blue" id="a-shFund"></span><span class="lab">Donation allowance</span><span class="val" id="v-shFund"></span></div>
+      <div class="row" id="r-shRed"><span class="tk red" id="a-shRed"></span><span class="lab">City MPT collected</span><span class="val" id="v-shRed"></span></div>
+    </div>
+
+    <!-- 事業者 -->
+    <div id="n-supplier" class="card" style="left:870px;top:740px;width:400px;height:295px">
+      <div class="nt">Supplier</div>
+      <div class="row" id="r-supR"><span class="tk red" id="a-supR"></span><span class="lab">City MPT</span><span class="val" id="v-supR"></span></div>
+      <div class="row" id="r-supB"><span class="tk blue" id="a-supB"></span><span class="lab">Fund MPT</span><span class="val" id="v-supB"></span></div>
+      <div class="row" id="r-supRL"><span class="cn gray" id="a-supRL"></span><span class="lab">RLUSD received</span><span class="val" id="v-supRL"></span></div>
+    </div>
+
+    <!-- 吹き出し -->
+    <div class="note wrap" data-in="4.0" data-out="8.8" style="left:560px;top:500px">Fund MPT is issued in the same transaction (donation Batch)</div>
+    <div class="note wrap" data-in="5.6" data-out="8.8" style="left:560px;top:600px">Sized at the max multiplier of 2<br>10 MPT × 2 ≤ 20 RLUSD</div>
+    <div class="note" data-in="11.8" data-out="18.3" style="left:625px;top:368px">One per day, claimable only that day</div>
+    <div class="note wrap" data-in="13.4" data-out="18.3" style="left:560px;top:450px">Allocated by number of residents</div>
+    <div class="note" data-in="21.4" data-out="24.9" style="left:560px;top:680px">Requests and orders stay off-ledger</div>
+    <div class="note" data-in="25.2" data-out="26.9" style="left:1060px;top:378px">Memo: delivery ID</div>
+    <div class="note" data-in="26.8" data-out="28.95" style="left:480px;top:680px">Exchange Batch: both sign · Memo: Shelter A</div>
+    <div class="note" data-in="31.6" data-out="33.6" style="left:205px;top:776px">Score looked up by shelter and time</div>
+    <div class="note" data-in="46.4" data-out="55.3" style="left:625px;top:368px">EscrowCancel: anyone can send it, funds always go back to the city</div>
+
+    <div class="badge" data-in="19.0" data-out="21.4" style="left:610px;top:92px">19:00 today's benefit becomes claimable</div>
+    <div class="badge" data-in="45.2" data-out="55.3" style="left:610px;top:92px;border-color:var(--red);color:var(--red)">Deadline passed</div>
+  </div>
+
+  <!-- 倍率の比較 -->
+  <div id="veil" data-in="36.2" data-out="44.6"></div>
+  <div id="compare" data-in="36.2" data-out="44.6">
+    <h3>Same 3 MPT delivered, different payout</h3>
+    <div class="crow"><div class="who">Shelter C<small>Z03 · score 22 · low → ×1</small></div><div><div class="bar" id="bar-c"></div></div><div class="amt">3 RLUSD</div></div>
+    <div class="crow"><div class="who">Shelter B<small>Z02 · score 47 · mid → ×1.5</small></div><div><div class="bar" id="bar-b"></div></div><div class="amt">4.5 RLUSD</div></div>
+    <div class="crow hi"><div class="who">Shelter A<small>Z01 · score 86 · high → ×2</small></div><div><div class="bar" id="bar-a"></div></div><div class="amt">6 RLUSD</div></div>
+    <div class="foot">The multiplier applies only to supplier payouts. Every resident receives the same benefit.</div>
+  </div>
+
+  <!-- 操作ボタン（動画の書き出しでは隠す） -->
+  <div id="controls">
+    <button id="btn-back">← Back</button>
+    <button id="btn-next" class="primary">Next →</button>
+    <span class="pos" id="pos"></span>
+  </div>
+
+  <!-- 説明の欄 -->
+  <div class="cap" data-in="0" data-out="9.0">
+    <div class="step">STEP 1 · FUNDING</div>
+    <h2>Two sources of funds</h2>
+    <p>City A's own funds, and donations to a children's fund.</p>
+    <p>In the same transaction, donated RLUSD becomes <b>Fund MPT</b>, usable only for diapers.</p>
+    <div class="txl">Recorded on the ledger</div>
+    <div class="tx"><span>Batch (donation)</span></div>
+  </div>
+  <div class="cap" data-in="9.0" data-out="18.5">
+    <div class="step">STEP 2 · BENEFITS</div>
+    <h2>One day at a time,<br>with an expiry</h2>
+    <p>Checked-in residents get <b>City MPT</b> as one benefit escrow per day.</p>
+    <p>Shelters get a donation allowance.</p>
+    <div class="txl">Recorded on the ledger</div>
+    <div class="tx"><span>EscrowCreate</span><span>Payment</span></div>
+  </div>
+  <div class="cap" data-in="18.5" data-out="29.0">
+    <div class="step">STEP 3 · PURCHASE</div>
+    <h2>Pool requests,<br>buy from suppliers</h2>
+    <p>At 19:00 the day's benefit becomes claimable and the shelter places one combined order.</p>
+    <p>On delivery, it pays with City MPT and the donation allowance.</p>
+    <div class="txl">Recorded on the ledger</div>
+    <div class="tx"><span>EscrowFinish</span><span>Payment</span><span>Batch (exchange)</span></div>
+  </div>
+  <div class="cap" data-in="29.0" data-out="45.0">
+    <div class="step">STEP 4 · REDEMPTION</div>
+    <h2>Harder-hit shelters,<br>bigger payouts</h2>
+    <p>Suppliers return MPT to the city and receive RLUSD × the multiplier set by the delivery shelter's damage score.</p>
+    <div class="pt" data-in="38.2" data-out="45.0">Issuance is sized at the max multiplier, so payouts never exceed the budget</div>
+    <div class="pt" data-in="40.2" data-out="45.0">The score and multiplier used are recorded in the redemption, signed by the city</div>
+    <div class="tx"><span>Batch (redemption)</span></div>
+  </div>
+  <div class="cap" data-in="45.0" data-out="55.5">
+    <div class="step">STEP 5 · EXPIRY</div>
+    <h2>Unused days go back<br>to the city</h2>
+    <p>An expired benefit escrow can't be used by anyone, and <b>ledger rules alone</b> return it to the city.</p>
+    <p style="font-size:21px;color:var(--muted)">Leftover donations stay in the donation account (not refunded to donors).</p>
+    <div class="txl">Recorded on the ledger</div>
+    <div class="tx"><span>EscrowCancel</span></div>
+  </div>
+  <div class="cap" data-in="55.5" data-out="99">
+    <div class="step">SUMMARY</div>
+    <h2>All on the XRPL</h2>
+    <div class="sum">Paid daily with an expiry;<br>unused funds return automatically</div>
+    <div class="sum">Suppliers paid by<br>damage-based multipliers</div>
+    <div class="sum">Donor and city funds<br>traceable on the ledger</div>
+  </div>
+</div>
+
+<script>
+  // ---------- 時間のユーティリティ ----------
+  const DURATION = 62;
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const p = (t, a, b) => clamp((t - a) / (b - a));
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  // a で出て b で消える（フェードは f 秒）
+  const win = (t, a, b, f = 0.35) => Math.min(p(t, a, a + f), 1 - p(t, b - f, b));
+  const $ = (id) => document.getElementById(id);
+  const stage = $("stage");
+
+  // ---------- 場面 ----------
+  const SCENES = [
+    { a: 0, b: 9, nodes: ["donor", "city"] },
+    { a: 9, b: 18.5, nodes: ["city", "escrow", "citizen", "shelter"] },
+    { a: 18.5, b: 29, nodes: ["escrow", "citizen", "shelter", "supplier"] },
+    { a: 29, b: 45, nodes: ["supplier", "city", "score"] },
+    { a: 45, b: 55.5, nodes: ["escrow", "city"] },
+    { a: 55.5, b: 99, nodes: ["donor", "city", "escrow", "citizen", "shelter", "supplier", "score"] },
+  ];
+  // 場面ごとの、明るくする残高（寄付者・市民のピル）
+  const NODE_EXTRA = { donor: ["b-donor"], citizen: ["b-cit"] };
+
+  // ---------- 残高（[時刻, 値]。時刻を過ぎると 0.35 秒で数字が変わる） ----------
+  const COUNTERS = {
+    "v-donor": { keys: [[0, 20], [2.2, 0]], unit: "RLUSD" },
+    "v-own": { keys: [[0, 2000], [33.6, 1996]], unit: "RLUSD" },
+    "v-fundR": { keys: [[0, 0], [3.8, 20], [33.8, 18]], unit: "RLUSD" },
+    "v-fundM": { keys: [[0, 0], [4.3, 10], [12.4, 6]], unit: "MPT" },
+    "v-issue": { keys: [[0, 6], [9.6, 4], [9.9, 2], [10.2, 0], [48.6, 2], [48.8, 4]], unit: "MPT" },
+    "v-cit": { keys: [[0, 0], [21.0, 2], [25.2, 0]], unit: "MPT" },
+    "v-shFund": { keys: [[0, 0], [14.0, 4], [27.0, 3]], unit: "MPT" },
+    "v-shRed": { keys: [[0, 0], [26.6, 2], [26.8, 0]], unit: "MPT" },
+    "v-supR": { keys: [[0, 0], [28.0, 2], [29.5, 0]], unit: "MPT" },
+    "v-supB": { keys: [[0, 0], [28.2, 1], [29.7, 0]], unit: "MPT" },
+    "v-supRL": { keys: [[0, 0], [35.2, 4], [35.4, 6]], unit: "RLUSD" },
+  };
+
+  // ---------- 動くもの ----------
+  // a, b：要素の id（中心）か {xr: カードの id, y: 行の id}（カードの右端・行の高さ）。bend は曲がり（px）
+  const FLIGHTS = [
+    { k: "cn", c: "blue", l: "Donation 20 RLUSD", a: "a-donor", b: "a-fundR", bend: 70, t0: 2.2, t1: 3.8, end: 9 },
+    { k: "tk", c: "red", l: "2 MPT", a: { xr: "n-city", y: "a-issue" }, b: "s1i", bend: -60, t0: 9.6, t1: 11.0, end: 18.5 },
+    { k: "tk", c: "red", l: "2 MPT", a: { xr: "n-city", y: "a-issue" }, b: "s2i", bend: -60, t0: 9.9, t1: 11.3, end: 18.5 },
+    { k: "tk", c: "red", l: "2 MPT", a: { xr: "n-city", y: "a-issue" }, b: "s3i", bend: -60, t0: 10.2, t1: 11.6, end: 18.5 },
+    { k: "tk", c: "blue", l: "Allowance 4 MPT", a: { xr: "n-city", y: "a-fundM" }, b: "a-shFund", bend: 50, t0: 12.4, t1: 14.0, end: 18.5 },
+    { k: "tk", c: "red", l: "Dec 4 · 2 MPT", a: "s1i", b: "a-cit", bend: -70, t0: 19.6, t1: 21.0, end: 29 },
+    { k: "pill", l: "Request: water, diapers", a: ["b-cit", 30, 30], b: ["n-shelter", 120, -115], bend: 0, t0: 21.4, t1: 22.4, end: 29 },
+    { k: "pill", l: "Order", a: ["n-shelter", 60, 115], b: ["n-supplier", 60, -148], bend: 0, t0: 22.6, t1: 23.6, end: 29 },
+    { k: "pill", l: "📦 Goods", a: ["n-supplier", 150, -148], b: ["n-shelter", 150, 115], bend: 0, t0: 24.0, t1: 25.0, end: 29 },
+    { k: "tk", c: "red", l: "City 2 MPT", a: "a-cit", b: "a-shRed", bend: 40, t0: 25.2, t1: 26.6, end: 29 },
+    { k: "tk", c: "red", l: "City 2 MPT", a: "a-shRed", b: "a-supR", bend: -45, t0: 26.8, t1: 28.0, end: 29 },
+    { k: "tk", c: "blue", l: "Fund 1 MPT", a: "a-shFund", b: "a-supB", bend: -85, t0: 27.0, t1: 28.2, end: 29 },
+    { k: "tk", c: "red", l: "Return City 2 MPT", a: "a-supR", b: { xr: "n-city", y: "a-issue" }, bend: -40, t0: 29.5, t1: 31.0, end: 45 },
+    { k: "tk", c: "blue", l: "Return Fund 1 MPT", a: "a-supB", b: { xr: "n-city", y: "a-issue" }, bend: -90, t0: 29.7, t1: 31.2, end: 45 },
+    { k: "none", c: "ink", a: ["n-city", -120, 185], b: ["n-score", -120, -107], bend: 0, t0: 31.4, t1: 32.0, end: 45 },
+    { k: "cn", c: "red", l: "City 2 × 2 = 4 RLUSD", a: { xr: "n-city", y: "a-own" }, b: "a-supRL", bend: 40, t0: 33.6, t1: 35.2, end: 45 },
+    { k: "cn", c: "blue", l: "Fund 1 × 2 = 2 RLUSD", a: { xr: "n-city", y: "a-fundR" }, b: "a-supRL", bend: 90, t0: 33.8, t1: 35.4, end: 45 },
+    { k: "tk", c: "red", l: "Dec 5 · 2 MPT", a: "s2i", b: { xr: "n-city", y: "a-issue" }, bend: 60, t0: 47.0, t1: 48.6, end: 55.5 },
+    { k: "tk", c: "red", l: "Dec 6 · 2 MPT", a: "s3i", b: { xr: "n-city", y: "a-issue" }, bend: 60, t0: 47.2, t1: 48.8, end: 55.5 },
+  ];
+  const COLORS = { red: "#c8382f", blue: "#2f5fa8", ink: "#1d1d1f", gray: "#9a9188" };
+
+  let scale = 1;
+  function center(id) {
+    const s = stage.getBoundingClientRect();
+    const r = $(id).getBoundingClientRect();
+    return [(r.left + r.width / 2 - s.left) / scale, (r.top + r.height / 2 - s.top) / scale];
+  }
+  function anchor(spec) {
+    if (typeof spec === "string") return center(spec);
+    if (Array.isArray(spec)) {
+      const [x, y] = center(spec[0]);
+      return [x + spec[1], y + spec[2]];
+    }
+    const s = stage.getBoundingClientRect();
+    const r = $(spec.xr).getBoundingClientRect();
+    return [(r.right - s.left) / scale, center(spec.y)[1]];
+  }
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  function setup() {
+    const svg = $("lines");
+    for (const f of FLIGHTS) {
+      const a = anchor(f.a), b = anchor(f.b);
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
+      const c = [mx + (-dy / n) * f.bend, my + (dx / n) * f.bend];
+      f.pts = [a, c, b];
+      f.scene = SCENES.findIndex((s) => f.t0 >= s.a && f.t0 < s.b);
+      const d = `M${a[0]},${a[1]} Q${c[0]},${c[1]} ${b[0]},${b[1]}`;
+      const color = f.k === "pill" ? COLORS.gray : COLORS[f.c];
+      // 薄い下地の線
+      const base = document.createElementNS(svgNS, "path");
+      base.setAttribute("d", d);
+      base.setAttribute("fill", "none");
+      base.setAttribute("stroke", "#d9d0c4");
+      base.setAttribute("stroke-width", "2");
+      if (f.k === "pill") base.setAttribute("stroke-dasharray", "6 6");
+      svg.appendChild(base);
+      f.base = base;
+      // 進むにつれて伸びる線
+      const tr = document.createElementNS(svgNS, "path");
+      tr.setAttribute("d", d);
+      tr.setAttribute("fill", "none");
+      tr.setAttribute("stroke", color);
+      tr.setAttribute("stroke-width", f.k === "pill" ? "2.5" : "4");
+      tr.setAttribute("stroke-linecap", "round");
+      svg.appendChild(tr);
+      f.len = tr.getTotalLength();
+      tr.setAttribute("stroke-dasharray", `${f.len} ${f.len}`);
+      f.trail = tr;
+      if (f.k === "none") continue;
+      const el = document.createElement("div");
+      el.className = "fly" + (f.k === "pill" ? " pill" : "");
+      el.innerHTML = (f.k === "pill" ? "" : `<span class="${f.k} ${f.c}"></span>`) + `<b>${f.l}</b>`;
+      if (f.k !== "pill") el.querySelector("b").style.color = COLORS[f.c];
+      $("diagram").appendChild(el);
+      f.el = el;
+      f.half = f.k === "tk" ? 17 : 12;
+    }
+    for (const el of document.querySelectorAll("[data-in]")) {
+      el._in = parseFloat(el.dataset.in);
+      el._out = parseFloat(el.dataset.out);
+    }
+  }
+
+  function bez(pts, u) {
+    const [a, c, b] = pts, v = 1 - u;
+    return [v * v * a[0] + 2 * v * u * c[0] + u * u * b[0], v * v * a[1] + 2 * v * u * c[1] + u * u * b[1]];
+  }
+
+  function counterAt(keys, t) {
+    let i = 0;
+    while (i + 1 < keys.length && keys[i + 1][0] <= t) i++;
+    if (i === 0) return { v: keys[0][1], flash: 0 };
+    const [kt, kv] = keys[i], prev = keys[i - 1][1];
+    return { v: prev + (kv - prev) * ease(p(t, kt, kt + 0.35)), flash: 1 - p(t, kt, kt + 1.0) };
+  }
+
+  // ---------- 1コマを描く ----------
+  function render(t) {
+    // 場面ごとの明るさ
+    const act = {};
+    SCENES.forEach((s) => {
+      const w = s.a === 0 ? 1 - p(t, s.b - 0.2, s.b + 0.2) : Math.min(p(t, s.a - 0.2, s.a + 0.2), 1 - p(t, s.b - 0.2, s.b + 0.2));
+      for (const n of s.nodes) act[n] = Math.max(act[n] || 0, w);
+    });
+    for (const n of ["donor", "city", "escrow", "citizen", "shelter", "supplier", "score"]) {
+      const o = 0.3 + 0.7 * (act[n] || 0);
+      $("n-" + n).style.opacity = o;
+      for (const id of NODE_EXTRA[n] || []) $(id).style.opacity = o;
+    }
+    $("diagram").style.opacity = p(t, 0, 0.6);
+
+    // 上の段の番号
+    const chips = document.querySelectorAll(".chip");
+    const si = SCENES.findIndex((s) => t >= s.a && t < s.b);
+    chips.forEach((c, i) => c.classList.toggle("on", i === si));
+
+    // 残高
+    for (const [id, c] of Object.entries(COUNTERS)) {
+      const { v, flash } = counterAt(c.keys, t);
+      $(id).textContent = Math.round(v).toLocaleString("en-US") + " " + c.unit;
+      const row = $(id).parentElement;
+      row.style.background = flash > 0 ? `rgba(255, 214, 120, ${0.55 * flash})` : "transparent";
+    }
+
+    // 給付エスクローの3本
+    const slotState = (i) => {
+      const arrive = [11.0, 11.3, 11.6][i];
+      if (t < arrive) return "empty";
+      if (i === 0) return t < 19.2 ? "locked" : t < 19.6 ? "open" : "done";
+      const back = [0, 47.0, 47.2][i];
+      return t < 45.6 ? "locked" : t < back ? "expired" : "gone";
+    };
+    for (let i = 0; i < 3; i++) {
+      const st = slotState(i), icon = $(`s${i + 1}i`), label = $(`s${i + 1}s`), slot = $(`slot${i + 1}`);
+      icon.style.opacity = st === "locked" || st === "open" || st === "expired" ? 1 : 0;
+      icon.style.color = st === "expired" ? "#a39a90" : "";
+      label.textContent = { empty: "", locked: "🔒 Locked", open: "🔓 Claimable", done: "Claimed", expired: "Expired", gone: "Returned" }[st];
+      label.style.color = st === "expired" || st === "gone" ? "var(--red)" : "";
+      slot.style.borderStyle = st === "locked" || st === "open" ? "solid" : "dashed";
+      slot.style.background = st === "locked" || st === "open" ? "rgba(255,255,255,.75)" : "transparent";
+    }
+
+    // 被害スコアの行
+    const hiA = win(t, 32.0, 45.0, 0.3);
+    $("sr-a").style.background = `rgba(255, 214, 120, ${0.6 * hiA})`;
+    $("sr-a").querySelector(".mu").style.color = hiA > 0.5 ? "var(--red)" : "";
+
+    // 動くもの
+    for (const f of FLIGHTS) {
+      const u = ease(p(t, f.t0, f.t1));
+      const live = t >= f.t0 && t < f.end + 0.3;
+      f.trail.style.strokeDashoffset = f.len * (1 - u);
+      const trailO = t < f.t0 ? 0 : t < f.t1 ? 1 : (1 - p(t, f.end - 0.2, f.end + 0.2)) * (1 - 0.6 * p(t, f.t1, f.t1 + 0.8));
+      f.trail.style.opacity = live ? trailO : 0;
+      // 下地の線は、その場面のあいだと、まとめの場面だけ出す
+      const sc = SCENES[f.scene];
+      f.base.style.opacity = Math.max(0.9 * win(t, sc.a, sc.b, 0.4), 0.6 * p(t, 55.5, 56.2));
+      if (!f.el) continue;
+      const o = Math.min(p(t, f.t0 - 0.15, f.t0), 1 - p(t, f.t1 + 0.05, f.t1 + 0.35));
+      f.el.style.opacity = o;
+      const [x, y] = bez(f.pts, u);
+      f.el.style.transform = f.k === "pill" ? `translate(${x}px, ${y}px) translate(-50%, -50%)` : `translate(${x - f.half}px, ${y - 16}px)`;
+    }
+
+    // 出たり消えたりするもの
+    for (const el of document.querySelectorAll("[data-in]")) {
+      const o = el._in === 0 ? 1 - p(t, el._out - 0.35, el._out) : win(t, el._in, el._out);
+      el.style.opacity = o;
+      el.style.visibility = o <= 0.001 ? "hidden" : "visible";
+      if (el.classList.contains("note") || el.classList.contains("pt")) el.style.transform = `translateY(${(1 - p(t, el._in, el._in + 0.35)) * 8}px)`;
+    }
+
+    // 倍率の棒
+    [["bar-c", 3], ["bar-b", 4.5], ["bar-a", 6]].forEach(([id, v], i) => {
+      const g = ease(p(t, 37.0 + 0.45 * i, 37.9 + 0.45 * i));
+      $(id).style.width = (v / 6) * 100 * g + "%";
+    });
+  }
+
+  function fit() {
+    scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${scale})`;
+  }
+
+  // ---------- 1段ずつ進める ----------
+  // 止まる時刻。各段のアニメーションが終わり、吹き出しがまだ消えていないところ
+  const STOPS = [0.6, 8.4, 17.9, 28.6, 35.9, 44.0, 54.9, 62];
+  // 上の番号を押したときに再生する段（STOPS[k] → STOPS[k+1]）
+  const CHIP_SEG = [0, 1, 2, 3, 5];
+  let seg = 0; // いま止まっている STOPS の番号
+  let playing = null; // { from, to, start }
+
+  function playTo(k) {
+    const from = STOPS[seg];
+    seg = k;
+    playing = { from, to: STOPS[k], start: performance.now() };
+    updateControls();
+  }
+  function jumpTo(k) {
+    playing = null;
+    seg = k;
+    render(STOPS[k]);
+    updateControls();
+  }
+  function next() {
+    if (playing) return jumpTo(seg); // 再生中なら、その段の終わりまで飛ばす
+    if (seg < STOPS.length - 1) playTo(seg + 1);
+  }
+  function back() {
+    if (playing) return jumpTo(Math.max(0, seg - 1));
+    if (seg > 0) jumpTo(seg - 1);
+  }
+  function updateControls() {
+    $("btn-back").disabled = seg === 0 && !playing;
+    $("btn-next").disabled = seg === STOPS.length - 1 && !playing;
+    $("pos").textContent = `${seg} / ${STOPS.length - 1}`;
+  }
+  function tick(now) {
+    if (playing) {
+      const t = playing.from + (now - playing.start) / 1000;
+      if (t >= playing.to) {
+        render(playing.to);
+        playing = null;
+        updateControls();
+      } else render(t);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  window.DURATION = DURATION;
+  window.render = render;
+  window.ready = (async () => {
+    await document.fonts.ready;
+    const q = location.search;
+    const capture = q.includes("capture");
+    if (!capture) {
+      fit();
+      addEventListener("resize", fit);
+    }
+    setup();
+    if (capture) {
+      $("controls").style.display = "none";
+      render(0);
+      return;
+    }
+    if (q.includes("auto")) {
+      // ?auto：通しで再生し、最後で2秒止めてから繰り返す
+      $("controls").style.display = "none";
+      const start = performance.now();
+      const loop = (now) => {
+        render(((now - start) / 1000) % (DURATION + 2));
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+      return;
+    }
+    $("btn-next").onclick = next;
+    $("btn-back").onclick = back;
+    document.querySelectorAll(".chip").forEach((c, i) => {
+      c.onclick = () => {
+        jumpTo(CHIP_SEG[i]);
+        playTo(CHIP_SEG[i] + 1);
+      };
+    });
+    addEventListener("keydown", (e) => {
+      if (["ArrowRight", " ", "Enter", "PageDown"].includes(e.key)) { e.preventDefault(); next(); }
+      if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); back(); }
+    });
+    jumpTo(0);
+    requestAnimationFrame(tick);
+  })();
+</script>
+</body>
+</html>

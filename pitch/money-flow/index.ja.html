@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>お金の流れ（ピッチ用）</title>
+<style>
+  :root {
+    --bg: #f4f1ec;
+    --ink: #1d1d1f;
+    --sub: #3a3734;
+    --muted: #8a8580;
+    --line: #ddd5cb;
+    --red: #c8382f;
+    --blue: #2f5fa8;
+    --gray: #77716b;
+  }
+  html, body { margin: 0; background: var(--bg); overflow: hidden; }
+  #stage {
+    position: absolute; left: 0; top: 0;
+    width: 1920px; height: 1080px; overflow: hidden;
+    transform-origin: 0 0;
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    color: var(--ink); background: var(--bg);
+  }
+  .abs { position: absolute; }
+
+  /* 見出し */
+  #title { left: 80px; top: 34px; font-size: 36px; font-weight: 700; letter-spacing: .02em; }
+  #subtitle { left: 80px; top: 86px; font-size: 18px; color: var(--muted); }
+  #chips { right: 40px; top: 44px; display: flex; gap: 10px; }
+  .chip { font-size: 18px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid #cfc7bd; color: var(--muted); background: #fff; }
+  .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  /* 図 */
+  #diagram { position: absolute; inset: 0; }
+  svg#lines { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .card {
+    position: absolute; box-sizing: border-box; background: #fff; border-radius: 18px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 10px 28px rgba(70,50,30,.07);
+    padding: 22px 26px;
+  }
+  .circle {
+    position: absolute; width: 150px; height: 150px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 10px 28px rgba(70,50,30,.07);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .nt { font-size: 27px; font-weight: 700; }
+  .ns { font-size: 16px; color: var(--muted); margin-top: 4px; }
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 14px; border-radius: 10px; padding: 4px 8px; margin-left: -8px; margin-right: -8px; }
+  .row .lab { flex: 1; color: var(--muted); font-size: 17px; }
+  .val { font-weight: 700; font-size: 23px; font-variant-numeric: tabular-nums; }
+  .bal { position: absolute; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; }
+
+  .tk {
+    display: inline-block; flex: none; box-sizing: border-box; position: relative;
+    width: 34px; height: 22px; border: 3px solid currentColor; border-radius: 5px;
+    background: color-mix(in srgb, currentColor 14%, white);
+  }
+  .tk::after { content: ""; position: absolute; left: 8px; top: 2px; bottom: 2px; border-left: 2px dashed currentColor; }
+  .cn {
+    display: inline-block; flex: none; width: 24px; height: 24px; border-radius: 50%;
+    background: currentColor; box-shadow: inset 0 0 0 4px rgba(255,255,255,.4);
+  }
+  .red { color: var(--red); }
+  .blue { color: var(--blue); }
+  .gray { color: var(--gray); }
+
+  /* 給付エスクロー */
+  #escrow {
+    position: absolute; left: 610px; top: 140px; width: 420px; height: 210px; box-sizing: border-box;
+    border-radius: 18px; padding: 18px 22px;
+    background: repeating-linear-gradient(135deg, #ece5db 0 10px, #e5ddd2 10px 20px);
+  }
+  #escrow .nt { font-size: 21px; }
+  #slots { display: flex; gap: 18px; margin-top: 22px; }
+  .slot {
+    width: 108px; height: 98px; border-radius: 12px; box-sizing: border-box;
+    border: 2px dashed #c9bfb2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    background: rgba(255,255,255,.0);
+  }
+  .slot .d { font-size: 16px; color: var(--muted); font-weight: 600; }
+  .slot .st { font-size: 14px; color: var(--muted); height: 18px; }
+  .slot .tk { transition: none; }
+
+  /* 被害スコア */
+  .srow { display: grid; grid-template-columns: 1fr 70px 46px 64px; align-items: center; font-size: 18px; padding: 5px 10px; margin: 6px -10px 0; border-radius: 10px; }
+  .srow .sc { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .srow .cl { text-align: center; color: var(--muted); }
+  .srow .mu { text-align: right; font-weight: 700; }
+
+  /* 動くもの */
+  .fly { position: absolute; left: 0; top: 0; height: 32px; display: flex; align-items: center; gap: 8px; will-change: transform; z-index: 5; }
+  .fly b {
+    font-size: 18px; background: #fff; padding: 5px 11px; border-radius: 8px; white-space: nowrap;
+    box-shadow: 0 2px 10px rgba(0,0,0,.12);
+  }
+  .fly.pill b { color: var(--sub); font-weight: 600; border: 1.5px dashed #b9afa3; box-shadow: none; }
+
+  .note {
+    position: absolute; z-index: 4; font-size: 18px; color: #fff; background: var(--ink);
+    padding: 9px 15px; border-radius: 10px; white-space: nowrap; font-weight: 600;
+  }
+  .note.wrap { white-space: normal; width: 270px; line-height: 1.5; }
+  .badge {
+    position: absolute; z-index: 4; font-size: 19px; font-weight: 700; padding: 6px 14px; border-radius: 999px;
+    background: #fff; border: 2px solid var(--ink);
+  }
+
+  /* 倍率の比較 */
+  #veil { position: absolute; left: 0; top: 120px; width: 1310px; height: 960px; background: rgba(244,241,236,.82); z-index: 6; }
+  #compare {
+    position: absolute; left: 170px; top: 300px; width: 980px; z-index: 7; box-sizing: border-box;
+    background: #fff; border-radius: 22px; padding: 38px 46px 34px;
+    box-shadow: 0 2px 4px rgba(0,0,0,.05), 0 24px 60px rgba(70,50,30,.16);
+  }
+  #compare h3 { margin: 0 0 26px; font-size: 32px; }
+  .crow { display: grid; grid-template-columns: 300px 1fr 200px; align-items: center; gap: 18px; margin-top: 20px; }
+  .crow .who { font-size: 21px; font-weight: 600; }
+  .crow .who small { display: block; font-size: 16px; color: var(--muted); font-weight: 400; margin-top: 3px; }
+  .bar { height: 40px; border-radius: 8px; background: #bdb4a9; width: 0; }
+  .crow.hi .bar { background: var(--red); }
+  .crow .amt { font-size: 28px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .crow.hi .amt { color: var(--red); }
+  #compare .foot { margin-top: 28px; font-size: 19px; color: var(--sub); border-top: 1px solid #ece6de; padding-top: 18px; }
+
+  /* 説明の欄 */
+  .cap { position: absolute; left: 1350px; top: 160px; width: 520px; }
+  .cap .step { font-size: 18px; font-weight: 700; color: var(--red); letter-spacing: .08em; }
+  .cap h2 { font-size: 44px; line-height: 1.32; margin: 14px 0 22px; letter-spacing: .01em; }
+  .cap p { font-size: 25px; line-height: 1.75; color: var(--sub); margin: 0 0 18px; }
+  .cap .pt { font-size: 23px; line-height: 1.6; color: var(--sub); padding-left: 22px; border-left: 4px solid var(--red); margin: 18px 0; }
+  .cap .tx { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .cap .tx span { font-family: "SF Mono", Menlo, monospace; font-size: 16px; padding: 6px 12px; border-radius: 8px; background: #e9e3da; color: var(--sub); }
+  .cap .txl { font-size: 16px; color: var(--muted); margin-top: 30px; }
+  .cap .sum { font-size: 27px; line-height: 1.6; margin: 22px 0; padding-left: 22px; border-left: 4px solid var(--ink); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="title" class="abs">お金の流れ</div>
+  <div id="subtitle" class="abs">例：避難所A（Z01地区・被害大）の市民1人と事業者1社</div>
+  <div id="chips" class="abs">
+    <span class="chip">1 原資</span><span class="chip">2 給付</span><span class="chip">3 購入</span><span class="chip">4 換金・倍率</span><span class="chip">5 期限</span>
+  </div>
+
+  <div id="diagram">
+    <svg id="lines" width="1920" height="1080"></svg>
+
+    <!-- 寄付者 -->
+    <div id="n-donor" class="circle" style="left:115px;top:140px"><div class="nt">寄付者</div><div class="ns">子ども基金</div></div>
+    <div class="bal" id="b-donor" style="left:282px;top:196px"><span class="cn blue" id="a-donor"></span><span class="val" id="v-donor"></span></div>
+
+    <!-- A市 -->
+    <div id="n-city" class="card" style="left:80px;top:400px;width:450px;height:370px">
+      <div class="nt">A市</div>
+      <div class="row" id="r-own"><span class="cn red" id="a-own"></span><span class="lab">自主財源</span><span class="val" id="v-own"></span></div>
+      <div class="row" id="r-fundR"><span class="cn blue" id="a-fundR"></span><span class="lab">寄付の受け取り用</span><span class="val" id="v-fundR"></span></div>
+      <div class="row" id="r-fundM"><span class="tk blue" id="a-fundM"></span><span class="lab">基金分MPT（おむつ専用）</span><span class="val" id="v-fundM"></span></div>
+      <div class="row" id="r-issue"><span class="tk red" id="a-issue"></span><span class="lab">市分MPTの給付用</span><span class="val" id="v-issue"></span></div>
+    </div>
+
+    <!-- 被害スコア -->
+    <div id="n-score" class="card" style="left:80px;top:820px;width:450px;height:215px;padding-top:18px">
+      <div class="nt" style="font-size:21px">被害スコア <span style="font-size:16px;color:var(--muted);font-weight:400">市がAPIで公開</span></div>
+      <div class="srow" id="sr-a"><span>避難所A・Z01</span><span class="sc">86</span><span class="cl">大</span><span class="mu">×2</span></div>
+      <div class="srow" id="sr-b"><span>避難所B・Z02</span><span class="sc">47</span><span class="cl">中</span><span class="mu">×1.5</span></div>
+      <div class="srow" id="sr-c"><span>避難所C・Z03</span><span class="sc">22</span><span class="cl">小</span><span class="mu">×1</span></div>
+    </div>
+
+    <!-- 給付エスクロー -->
+    <div id="n-escrow">
+      <div id="escrow">
+        <div class="nt">期限つきの給付エスクロー</div>
+        <div id="slots">
+          <div class="slot" id="slot1"><span class="d">12/4</span><span class="tk red" id="s1i"></span><span class="st" id="s1s"></span></div>
+          <div class="slot" id="slot2"><span class="d">12/5</span><span class="tk red" id="s2i"></span><span class="st" id="s2s"></span></div>
+          <div class="slot" id="slot3"><span class="d">12/6</span><span class="tk red" id="s3i"></span><span class="st" id="s3s"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 市民 -->
+    <div id="n-citizen" class="circle" style="left:1100px;top:130px"><div class="nt">市民</div><div class="ns">受付した人</div></div>
+    <div class="bal" id="b-cit" style="left:1118px;top:296px"><span class="tk red" id="a-cit"></span><span class="val" id="v-cit"></span></div>
+
+    <!-- 避難所 -->
+    <div id="n-shelter" class="card" style="left:870px;top:430px;width:400px;height:230px">
+      <div class="nt">避難所A</div><div class="ns">Z01地区・被害大</div>
+      <div class="row" id="r-shFund"><span class="tk blue" id="a-shFund"></span><span class="lab">寄付の枠</span><span class="val" id="v-shFund"></span></div>
+      <div class="row" id="r-shRed"><span class="tk red" id="a-shRed"></span><span class="lab">市民から集めた市分</span><span class="val" id="v-shRed"></span></div>
+    </div>
+
+    <!-- 事業者 -->
+    <div id="n-supplier" class="card" style="left:870px;top:740px;width:400px;height:295px">
+      <div class="nt">事業者</div>
+      <div class="row" id="r-supR"><span class="tk red" id="a-supR"></span><span class="lab">市分MPT</span><span class="val" id="v-supR"></span></div>
+      <div class="row" id="r-supB"><span class="tk blue" id="a-supB"></span><span class="lab">基金分MPT</span><span class="val" id="v-supB"></span></div>
+      <div class="row" id="r-supRL"><span class="cn gray" id="a-supRL"></span><span class="lab">受け取ったRLUSD</span><span class="val" id="v-supRL"></span></div>
+    </div>
+
+    <!-- 吹き出し -->
+    <div class="note wrap" data-in="4.0" data-out="8.8" style="left:560px;top:500px">同じ取引（寄付のBatch）で基金分MPTを発行</div>
+    <div class="note wrap" data-in="5.6" data-out="8.8" style="left:560px;top:600px">最大の倍率2で見積もる<br>10 MPT × 2 ≦ 20 RLUSD</div>
+    <div class="note" data-in="11.8" data-out="18.3" style="left:625px;top:368px">1日1本。その日しか受け取れない</div>
+    <div class="note" data-in="13.4" data-out="18.3" style="left:590px;top:470px">在所者の数に比例して配る</div>
+    <div class="note" data-in="21.4" data-out="24.9" style="left:560px;top:680px">希望と注文は台帳の外</div>
+    <div class="note" data-in="25.2" data-out="26.9" style="left:1060px;top:378px">Memo：配達ID</div>
+    <div class="note" data-in="27.0" data-out="28.9" style="left:480px;top:680px">交換のBatch：両者が署名・Memoに避難所A</div>
+    <div class="note" data-in="31.6" data-out="33.6" style="left:205px;top:776px">納品先と時刻からスコアを引く</div>
+    <div class="note" data-in="46.4" data-out="55.3" style="left:625px;top:368px">EscrowCancel：誰が送っても戻り先は市</div>
+
+    <div class="badge" data-in="19.0" data-out="21.4" style="left:610px;top:92px">19:00 その日の給付が受け取れる</div>
+    <div class="badge" data-in="45.2" data-out="55.3" style="left:610px;top:92px;border-color:var(--red);color:var(--red)">期限（T2市）を過ぎた</div>
+  </div>
+
+  <!-- 倍率の比較 -->
+  <div id="veil" data-in="36.2" data-out="44.6"></div>
+  <div id="compare" data-in="36.2" data-out="44.6">
+    <h3>同じ 3 MPT を納めたら、換金額は</h3>
+    <div class="crow"><div class="who">避難所C<small>Z03・スコア22・小 → ×1</small></div><div><div class="bar" id="bar-c"></div></div><div class="amt">3 RLUSD</div></div>
+    <div class="crow"><div class="who">避難所B<small>Z02・スコア47・中 → ×1.5</small></div><div><div class="bar" id="bar-b"></div></div><div class="amt">4.5 RLUSD</div></div>
+    <div class="crow hi"><div class="who">避難所A<small>Z01・スコア86・大 → ×2</small></div><div><div class="bar" id="bar-a"></div></div><div class="amt">6 RLUSD</div></div>
+    <div class="foot">倍率がかかるのは事業者への支払いだけ。被災者が受け取る量は、どの避難所でも同じ。</div>
+  </div>
+
+  <!-- 説明の欄 -->
+  <div class="cap" data-in="0" data-out="9.0">
+    <div class="step">STEP 1　原資</div>
+    <h2>原資は2つ</h2>
+    <p>A市の自主財源と、子ども基金への寄付。</p>
+    <p>寄付のRLUSDは同じ取引で、おむつ専用の<b>基金分MPT</b>になる。</p>
+    <div class="txl">台帳に記録される取引</div>
+    <div class="tx"><span>Batch（寄付）</span></div>
+  </div>
+  <div class="cap" data-in="9.0" data-out="18.5">
+    <div class="step">STEP 2　給付</div>
+    <h2>1日分ずつ、<br>期限つきで配る</h2>
+    <p>受付した市民には、<b>市分MPT</b>を1日1本の給付エスクローで。</p>
+    <p>避難所には、寄付の枠を配る。</p>
+    <div class="txl">台帳に記録される取引</div>
+    <div class="tx"><span>EscrowCreate</span><span>Payment</span></div>
+  </div>
+  <div class="cap" data-in="18.5" data-out="29.0">
+    <div class="step">STEP 3　購入</div>
+    <h2>希望をまとめて、<br>事業者から買う</h2>
+    <p>19:00にその日の給付が受け取れるようになり、避難所がまとめて注文する。</p>
+    <p>物資が届いたら、市分と寄付の枠で払う。</p>
+    <div class="txl">台帳に記録される取引</div>
+    <div class="tx"><span>EscrowFinish</span><span>Payment</span><span>Batch（交換）</span></div>
+  </div>
+  <div class="cap" data-in="29.0" data-out="45.0">
+    <div class="step">STEP 4　換金・倍率</div>
+    <h2>被害が大きい避難所への<br>納品ほど、高く換金</h2>
+    <p>事業者はMPTを市に返し、納品先の被害スコアで決まる倍率を掛けたRLUSDを受け取る。</p>
+    <div class="pt" data-in="38.2" data-out="45.0">最大の倍率2で見積もって発行するので、予算を超えない</div>
+    <div class="pt" data-in="40.2" data-out="45.0">使ったスコアと倍率は、換金の取引に市の署名つきで残る</div>
+    <div class="tx"><span>Batch（換金）</span></div>
+  </div>
+  <div class="cap" data-in="45.0" data-out="55.5">
+    <div class="step">STEP 5　期限</div>
+    <h2>使われなかった日の<br>給付は、市に戻る</h2>
+    <p>期限を過ぎた給付エスクローは誰にも使えなくなり、<b>台帳の規則だけで</b>市の給付用に戻る。</p>
+    <p style="font-size:21px;color:var(--muted)">寄付の残りは寄付の受け取り用に残る（寄付者には戻さない）。</p>
+    <div class="txl">台帳に記録される取引</div>
+    <div class="tx"><span>EscrowCancel</span></div>
+  </div>
+  <div class="cap" data-in="55.5" data-out="99">
+    <div class="step">まとめ</div>
+    <h2>すべて XRPL の上で</h2>
+    <div class="sum">1日分ずつ・期限つきで配り、<br>使われなければ自動で戻る</div>
+    <div class="sum">被害に応じた倍率で<br>事業者に払う</div>
+    <div class="sum">寄付も市のお金も、<br>行き先を台帳で追える</div>
+  </div>
+</div>
+
+<script>
+  // ---------- 時間のユーティリティ ----------
+  const DURATION = 62;
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const p = (t, a, b) => clamp((t - a) / (b - a));
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  // a で出て b で消える（フェードは f 秒）
+  const win = (t, a, b, f = 0.35) => Math.min(p(t, a, a + f), 1 - p(t, b - f, b));
+  const $ = (id) => document.getElementById(id);
+  const stage = $("stage");
+
+  // ---------- 場面 ----------
+  const SCENES = [
+    { a: 0, b: 9, nodes: ["donor", "city"] },
+    { a: 9, b: 18.5, nodes: ["city", "escrow", "citizen", "shelter"] },
+    { a: 18.5, b: 29, nodes: ["escrow", "citizen", "shelter", "supplier"] },
+    { a: 29, b: 45, nodes: ["supplier", "city", "score"] },
+    { a: 45, b: 55.5, nodes: ["escrow", "city"] },
+    { a: 55.5, b: 99, nodes: ["donor", "city", "escrow", "citizen", "shelter", "supplier", "score"] },
+  ];
+  // 場面ごとの、明るくする残高（寄付者・市民のピル）
+  const NODE_EXTRA = { donor: ["b-donor"], citizen: ["b-cit"] };
+
+  // ---------- 残高（[時刻, 値]。時刻を過ぎると 0.35 秒で数字が変わる） ----------
+  const COUNTERS = {
+    "v-donor": { keys: [[0, 20], [2.2, 0]], unit: "RLUSD" },
+    "v-own": { keys: [[0, 2000], [33.6, 1996]], unit: "RLUSD" },
+    "v-fundR": { keys: [[0, 0], [3.8, 20], [33.8, 18]], unit: "RLUSD" },
+    "v-fundM": { keys: [[0, 0], [4.3, 10], [12.4, 6]], unit: "MPT" },
+    "v-issue": { keys: [[0, 6], [9.6, 4], [9.9, 2], [10.2, 0], [48.6, 2], [48.8, 4]], unit: "MPT" },
+    "v-cit": { keys: [[0, 0], [21.0, 2], [25.2, 0]], unit: "MPT" },
+    "v-shFund": { keys: [[0, 0], [14.0, 4], [27.2, 3]], unit: "MPT" },
+    "v-shRed": { keys: [[0, 0], [26.6, 2], [27.0, 0]], unit: "MPT" },
+    "v-supR": { keys: [[0, 0], [28.6, 2], [29.5, 0]], unit: "MPT" },
+    "v-supB": { keys: [[0, 0], [28.8, 1], [29.7, 0]], unit: "MPT" },
+    "v-supRL": { keys: [[0, 0], [35.2, 4], [35.4, 6]], unit: "RLUSD" },
+  };
+
+  // ---------- 動くもの ----------
+  // a, b：要素の id（中心）か {xr: カードの id, y: 行の id}（カードの右端・行の高さ）。bend は曲がり（px）
+  const FLIGHTS = [
+    { k: "cn", c: "blue", l: "寄付 20 RLUSD", a: "a-donor", b: "a-fundR", bend: 70, t0: 2.2, t1: 3.8, end: 9 },
+    { k: "tk", c: "red", l: "2 MPT", a: { xr: "n-city", y: "a-issue" }, b: "s1i", bend: -60, t0: 9.6, t1: 11.0, end: 18.5 },
+    { k: "tk", c: "red", l: "2 MPT", a: { xr: "n-city", y: "a-issue" }, b: "s2i", bend: -60, t0: 9.9, t1: 11.3, end: 18.5 },
+    { k: "tk", c: "red", l: "2 MPT", a: { xr: "n-city", y: "a-issue" }, b: "s3i", bend: -60, t0: 10.2, t1: 11.6, end: 18.5 },
+    { k: "tk", c: "blue", l: "寄付の枠 4 MPT", a: { xr: "n-city", y: "a-fundM" }, b: "a-shFund", bend: 50, t0: 12.4, t1: 14.0, end: 18.5 },
+    { k: "tk", c: "red", l: "12/4分 2 MPT", a: "s1i", b: "a-cit", bend: -70, t0: 19.6, t1: 21.0, end: 29 },
+    { k: "pill", l: "希望：水・おむつ", a: ["b-cit", 30, 30], b: ["n-shelter", 120, -115], bend: 0, t0: 21.4, t1: 22.4, end: 29 },
+    { k: "pill", l: "注文", a: ["n-shelter", 60, 115], b: ["n-supplier", 60, -148], bend: 0, t0: 22.6, t1: 23.6, end: 29 },
+    { k: "pill", l: "📦 物資", a: ["n-supplier", 150, -148], b: ["n-shelter", 150, 115], bend: 0, t0: 24.0, t1: 25.0, end: 29 },
+    { k: "tk", c: "red", l: "市分 2 MPT", a: "a-cit", b: "a-shRed", bend: 40, t0: 25.2, t1: 26.6, end: 29 },
+    { k: "tk", c: "red", l: "市分 2 MPT", a: "a-shRed", b: "a-supR", bend: -45, t0: 27.0, t1: 28.6, end: 29 },
+    { k: "tk", c: "blue", l: "基金分 1 MPT", a: "a-shFund", b: "a-supB", bend: -85, t0: 27.2, t1: 28.8, end: 29 },
+    { k: "tk", c: "red", l: "市分 2 MPT を返す", a: "a-supR", b: { xr: "n-city", y: "a-issue" }, bend: -40, t0: 29.5, t1: 31.0, end: 45 },
+    { k: "tk", c: "blue", l: "基金分 1 MPT を返す", a: "a-supB", b: { xr: "n-city", y: "a-issue" }, bend: -90, t0: 29.7, t1: 31.2, end: 45 },
+    { k: "none", c: "ink", a: ["n-city", -120, 185], b: ["n-score", -120, -107], bend: 0, t0: 31.4, t1: 32.0, end: 45 },
+    { k: "cn", c: "red", l: "市分 2 × 2 = 4 RLUSD", a: { xr: "n-city", y: "a-own" }, b: "a-supRL", bend: 40, t0: 33.6, t1: 35.2, end: 45 },
+    { k: "cn", c: "blue", l: "基金分 1 × 2 = 2 RLUSD", a: { xr: "n-city", y: "a-fundR" }, b: "a-supRL", bend: 90, t0: 33.8, t1: 35.4, end: 45 },
+    { k: "tk", c: "red", l: "12/5分 2 MPT", a: "s2i", b: { xr: "n-city", y: "a-issue" }, bend: 60, t0: 47.0, t1: 48.6, end: 55.5 },
+    { k: "tk", c: "red", l: "12/6分 2 MPT", a: "s3i", b: { xr: "n-city", y: "a-issue" }, bend: 60, t0: 47.2, t1: 48.8, end: 55.5 },
+  ];
+  const COLORS = { red: "#c8382f", blue: "#2f5fa8", ink: "#1d1d1f", gray: "#9a9188" };
+
+  let scale = 1;
+  function center(id) {
+    const s = stage.getBoundingClientRect();
+    const r = $(id).getBoundingClientRect();
+    return [(r.left + r.width / 2 - s.left) / scale, (r.top + r.height / 2 - s.top) / scale];
+  }
+  function anchor(spec) {
+    if (typeof spec === "string") return center(spec);
+    if (Array.isArray(spec)) {
+      const [x, y] = center(spec[0]);
+      return [x + spec[1], y + spec[2]];
+    }
+    const s = stage.getBoundingClientRect();
+    const r = $(spec.xr).getBoundingClientRect();
+    return [(r.right - s.left) / scale, center(spec.y)[1]];
+  }
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  function setup() {
+    const svg = $("lines");
+    for (const f of FLIGHTS) {
+      const a = anchor(f.a), b = anchor(f.b);
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
+      const c = [mx + (-dy / n) * f.bend, my + (dx / n) * f.bend];
+      f.pts = [a, c, b];
+      f.scene = SCENES.findIndex((s) => f.t0 >= s.a && f.t0 < s.b);
+      const d = `M${a[0]},${a[1]} Q${c[0]},${c[1]} ${b[0]},${b[1]}`;
+      const color = f.k === "pill" ? COLORS.gray : COLORS[f.c];
+      // 薄い下地の線
+      const base = document.createElementNS(svgNS, "path");
+      base.setAttribute("d", d);
+      base.setAttribute("fill", "none");
+      base.setAttribute("stroke", "#d9d0c4");
+      base.setAttribute("stroke-width", "2");
+      if (f.k === "pill") base.setAttribute("stroke-dasharray", "6 6");
+      svg.appendChild(base);
+      f.base = base;
+      // 進むにつれて伸びる線
+      const tr = document.createElementNS(svgNS, "path");
+      tr.setAttribute("d", d);
+      tr.setAttribute("fill", "none");
+      tr.setAttribute("stroke", color);
+      tr.setAttribute("stroke-width", f.k === "pill" ? "2.5" : "4");
+      tr.setAttribute("stroke-linecap", "round");
+      svg.appendChild(tr);
+      f.len = tr.getTotalLength();
+      tr.setAttribute("stroke-dasharray", `${f.len} ${f.len}`);
+      f.trail = tr;
+      if (f.k === "none") continue;
+      const el = document.createElement("div");
+      el.className = "fly" + (f.k === "pill" ? " pill" : "");
+      el.innerHTML = (f.k === "pill" ? "" : `<span class="${f.k} ${f.c}"></span>`) + `<b>${f.l}</b>`;
+      if (f.k !== "pill") el.querySelector("b").style.color = COLORS[f.c];
+      $("diagram").appendChild(el);
+      f.el = el;
+      f.half = f.k === "tk" ? 17 : 12;
+    }
+    for (const el of document.querySelectorAll("[data-in]")) {
+      el._in = parseFloat(el.dataset.in);
+      el._out = parseFloat(el.dataset.out);
+    }
+  }
+
+  function bez(pts, u) {
+    const [a, c, b] = pts, v = 1 - u;
+    return [v * v * a[0] + 2 * v * u * c[0] + u * u * b[0], v * v * a[1] + 2 * v * u * c[1] + u * u * b[1]];
+  }
+
+  function counterAt(keys, t) {
+    let i = 0;
+    while (i + 1 < keys.length && keys[i + 1][0] <= t) i++;
+    if (i === 0) return { v: keys[0][1], flash: 0 };
+    const [kt, kv] = keys[i], prev = keys[i - 1][1];
+    return { v: prev + (kv - prev) * ease(p(t, kt, kt + 0.35)), flash: 1 - p(t, kt, kt + 1.0) };
+  }
+
+  // ---------- 1コマを描く ----------
+  function render(t) {
+    // 場面ごとの明るさ
+    const act = {};
+    SCENES.forEach((s) => {
+      const w = s.a === 0 ? 1 - p(t, s.b - 0.2, s.b + 0.2) : Math.min(p(t, s.a - 0.2, s.a + 0.2), 1 - p(t, s.b - 0.2, s.b + 0.2));
+      for (const n of s.nodes) act[n] = Math.max(act[n] || 0, w);
+    });
+    for (const n of ["donor", "city", "escrow", "citizen", "shelter", "supplier", "score"]) {
+      const o = 0.3 + 0.7 * (act[n] || 0);
+      $("n-" + n).style.opacity = o;
+      for (const id of NODE_EXTRA[n] || []) $(id).style.opacity = o;
+    }
+    $("diagram").style.opacity = p(t, 0, 0.6);
+
+    // 上の段の番号
+    const chips = document.querySelectorAll(".chip");
+    const si = SCENES.findIndex((s) => t >= s.a && t < s.b);
+    chips.forEach((c, i) => c.classList.toggle("on", i === si));
+
+    // 残高
+    for (const [id, c] of Object.entries(COUNTERS)) {
+      const { v, flash } = counterAt(c.keys, t);
+      $(id).textContent = Math.round(v).toLocaleString("en-US") + " " + c.unit;
+      const row = $(id).parentElement;
+      row.style.background = flash > 0 ? `rgba(255, 214, 120, ${0.55 * flash})` : "transparent";
+    }
+
+    // 給付エスクローの3本
+    const slotState = (i) => {
+      const arrive = [11.0, 11.3, 11.6][i];
+      if (t < arrive) return "empty";
+      if (i === 0) return t < 19.2 ? "locked" : t < 19.6 ? "open" : "done";
+      const back = [0, 47.0, 47.2][i];
+      return t < 45.6 ? "locked" : t < back ? "expired" : "gone";
+    };
+    for (let i = 0; i < 3; i++) {
+      const st = slotState(i), icon = $(`s${i + 1}i`), label = $(`s${i + 1}s`), slot = $(`slot${i + 1}`);
+      icon.style.opacity = st === "locked" || st === "open" || st === "expired" ? 1 : 0;
+      icon.style.color = st === "expired" ? "#a39a90" : "";
+      label.textContent = { empty: "", locked: "🔒 ロック中", open: "🔓 受け取れる", done: "受け取り済み", expired: "期限切れ", gone: "市に戻った" }[st];
+      label.style.color = st === "expired" || st === "gone" ? "var(--red)" : "";
+      slot.style.borderStyle = st === "locked" || st === "open" ? "solid" : "dashed";
+      slot.style.background = st === "locked" || st === "open" ? "rgba(255,255,255,.75)" : "transparent";
+    }
+
+    // 被害スコアの行
+    const hiA = win(t, 32.0, 45.0, 0.3);
+    $("sr-a").style.background = `rgba(255, 214, 120, ${0.6 * hiA})`;
+    $("sr-a").querySelector(".mu").style.color = hiA > 0.5 ? "var(--red)" : "";
+
+    // 動くもの
+    for (const f of FLIGHTS) {
+      const u = ease(p(t, f.t0, f.t1));
+      const live = t >= f.t0 && t < f.end + 0.3;
+      f.trail.style.strokeDashoffset = f.len * (1 - u);
+      const trailO = t < f.t0 ? 0 : t < f.t1 ? 1 : (1 - p(t, f.end - 0.2, f.end + 0.2)) * (1 - 0.6 * p(t, f.t1, f.t1 + 0.8));
+      f.trail.style.opacity = live ? trailO : 0;
+      // 下地の線は、その場面のあいだと、まとめの場面だけ出す
+      const sc = SCENES[f.scene];
+      f.base.style.opacity = Math.max(0.9 * win(t, sc.a, sc.b, 0.4), 0.6 * p(t, 55.5, 56.2));
+      if (!f.el) continue;
+      const o = Math.min(p(t, f.t0 - 0.15, f.t0), 1 - p(t, f.t1 + 0.05, f.t1 + 0.35));
+      f.el.style.opacity = o;
+      const [x, y] = bez(f.pts, u);
+      f.el.style.transform = f.k === "pill" ? `translate(${x}px, ${y}px) translate(-50%, -50%)` : `translate(${x - f.half}px, ${y - 16}px)`;
+    }
+
+    // 出たり消えたりするもの
+    for (const el of document.querySelectorAll("[data-in]")) {
+      const o = el._in === 0 ? 1 - p(t, el._out - 0.35, el._out) : win(t, el._in, el._out);
+      el.style.opacity = o;
+      el.style.visibility = o <= 0.001 ? "hidden" : "visible";
+      if (el.classList.contains("note") || el.classList.contains("pt")) el.style.transform = `translateY(${(1 - p(t, el._in, el._in + 0.35)) * 8}px)`;
+    }
+
+    // 倍率の棒
+    [["bar-c", 3], ["bar-b", 4.5], ["bar-a", 6]].forEach(([id, v], i) => {
+      const g = ease(p(t, 37.0 + 0.45 * i, 37.9 + 0.45 * i));
+      $(id).style.width = (v / 6) * 100 * g + "%";
+    });
+  }
+
+  function fit() {
+    scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${scale})`;
+  }
+
+  window.DURATION = DURATION;
+  window.render = render;
+  window.ready = (async () => {
+    await document.fonts.ready;
+    const capture = location.search.includes("capture");
+    if (!capture) fit();
+    setup();
+    render(0);
+    if (!capture) {
+      // プレビュー：最後で2秒止めてから繰り返す
+      const start = performance.now();
+      const loop = (now) => {
+        render(((now - start) / 1000) % (DURATION + 2));
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }
+  })();
+</script>
+</body>
+</html>
