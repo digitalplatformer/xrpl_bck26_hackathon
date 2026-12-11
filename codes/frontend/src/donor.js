@@ -1,13 +1,13 @@
-// 寄付者（子ども基金）の画面（デザイン design/dashboard/donor/）。寄付する・寄付の行き先 の2つ。
+// 寄付者（子ども基金）の画面（デザイン design/dashboard/donor/）。「寄付の行き先」の1ページ（寄付の一覧と、選んだ寄付の行き先）。
 // 読むもの：GET /world の donations と、GET /municipality/overview の allocations・deliveries・redemptions（基金分）。
-// 寄付の Batch は setup が送る（API に寄付の操作はない）ので、「寄付する」は条件と済んだ寄付だけを出し、入力の欄は置かない。
+// 寄付の Batch は setup が送る（API に寄付の操作はない）ので、寄付の入力の欄は置かない。
 // 行き先は台帳から読める範囲で追う：寄付 → 配分（Memo に元の寄付ID）→ その避難所での基金分の支払い → 換金（倍率込みの RLUSD）。
 import { api, getWorld, poll } from "./api.js";
 import { dateTime, timeSec } from "./format.js";
 import { itemName, shelterName, supplierName } from "./labels.js";
 import { ACC, esc, facts, fmt, header, note, rateText, round, section, sum, table, tx } from "./party.js";
 
-const views = { give: "寄付する", trace: "寄付の行き先" };
+const TITLE = "寄付の行き先";
 const content = document.getElementById("content");
 const menu = document.getElementById("menu");
 let world, ov, shown = "";
@@ -35,27 +35,6 @@ function allocationShares() {
   return out;
 }
 
-// ---------- 寄付する ----------
-function give() {
-  const kv = (items) => '<dl class="kv">' + items.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("") + "</dl>";
-  const terms = kv([
-    ["寄付先", "A市 子ども基金"],
-    ["使い道", `おむつ（<code translate="no">${esc(world.discount.item)}</code>）の代金の ${world.discount.rate}%`],
-    ["寄付の受付", `${dateTime(world.deadlines.discountEnd)} まで`],
-    ["使われなかった分", "寄付者には戻らず、基金に残ります"],
-  ]);
-  const body =
-    terms +
-    '<p class="give-closed"><span class="ms" aria-hidden="true">info</span>このデモの寄付（2件）は、準備（setup）のときに寄付者と A市が署名した寄付の Batch で済ませています。この画面からは寄付を送りません。</p>' +
-    table(["寄付ID", "寄付（RLUSD）", "基金分MPT"], world.donations.map((d) => [`<a href="#trace/${d.id}">${d.id}</a>`, fmt(d.rlusd), fmt(d.fundMpt)]), [1, 2], world.donations.map(donationTxs)) +
-    note(`基金分MPT は、寄付を最大の倍率 ${Math.max(...Object.values(world.multipliers))} で割った額だけ発行します（換金のときに倍率を掛けても、寄付の額を超えて払わないため）。`);
-  return (
-    header(views.give, "A市の子ども基金への寄付は、避難所でのおむつの代金の半分の補助に使われます") +
-    `<div class="give-grid"><div class="card give-card">${body}</div>` +
-    `<div class="give-side">${facts([["これまでの寄付", String(world.donations.length), "件"], ["寄付の合計", fmt(sum(world.donations.map((d) => d.rlusd))), "RLUSD"]])}<a href="#trace">寄付の行き先を見る</a></div></div>`
-  );
-}
-
 // ---------- 寄付の行き先 ----------
 function trace(id) {
   const list = world.donations;
@@ -64,10 +43,10 @@ function trace(id) {
   const fundPaid = sum(ov.redemptions.map((r) => r.plan?.fund?.rlusd ?? 0));
   const total = sum(list.map((x) => x.rlusd));
   const allocatedOf = (x) => sum(shares.filter((s) => s.donation === x.id).map((s) => s.share));
-  const donationRows = list.map((x) => [x.id === d.id ? `<b>${x.id}</b>` : `<a href="#trace/${x.id}">${x.id}</a>`, dateTime(world.createdAt), fmt(x.rlusd), fmt(x.fundMpt), fmt(allocatedOf(x))]);
+  const donationRows = list.map((x) => [x.id === d.id ? `<b>${x.id}</b>` : `<a href="#${x.id}">${x.id}</a>`, dateTime(world.createdAt), fmt(x.rlusd), fmt(x.fundMpt), fmt(allocatedOf(x))]);
 
   // 1. 寄付
-  const step1 = table(["日付", "寄付（RLUSD）", "基金分MPT", "使い道"], [[dateTime(world.createdAt), fmt(d.rlusd), fmt(d.fundMpt), `おむつの代金の ${world.discount.rate}%`]], [1, 2], [donationTxs(d)]);
+  const step1 = table(["日付", "寄付（RLUSD）", "基金分MPT"], [[dateTime(world.createdAt), fmt(d.rlusd), fmt(d.fundMpt)]], [1, 2], [donationTxs(d)]);
   // 2. 配分：Memo に元の寄付としてこの寄付のIDが書かれた配分
   const mine = shares.filter((s) => s.donation === d.id);
   const left = round(d.fundMpt - sum(mine.map((m) => m.share)));
@@ -124,21 +103,19 @@ function trace(id) {
     steps.map(([title, lead, body], i) => `<li><span class="trace-no num" aria-hidden="true">${i + 1}</span><div class="trace-body"><h3>${title}</h3><p class="trace-lead">${lead}</p>${body}</div></li>`).join("") +
     "</ol>";
   return (
-    header(views.trace, `${dateTime(ov.now)} 時点`) +
+    header(TITLE, `${dateTime(ov.now)} 時点`) +
     facts([["寄付の合計", fmt(total), "RLUSD"], ["事業者に支払われた額", fmt(fundPaid), "RLUSD"], ["基金に残っている額", fmt(ov.fundReceiver.rlusd), "RLUSD"]]) +
-    section("寄付の一覧", table(["寄付ID", "日付", "寄付（RLUSD）", "基金分MPT", "配分された基金分MPT"], donationRows, [2, 3, 4]), "寄付IDを選ぶと、その寄付の行き先を下に出します") +
+    section("寄付の一覧", table(["寄付ID", "日付", "寄付（RLUSD）", "基金分MPT", "配分された基金分MPT"], donationRows, [2, 3, 4], list.map(donationTxs)), "寄付IDを選ぶと、その寄付の行き先を下に出します") +
     section(`${d.id} の行き先`, traceList)
   );
 }
 
 function render(force = false) {
   if (!ov) return;
-  const [route, id] = location.hash.slice(1).split("/");
-  const page = views[route] ? route : "give";
-  menu.innerHTML = Object.entries(views)
-    .map(([key, label]) => `<li><button type="button" data-page="${key}"${key === page ? ' aria-current="page"' : ""}><span class="ms" aria-hidden="true">${key === "give" ? "volunteer_activism" : "route"}</span>${label}</button></li>`)
-    .join("");
-  const html = page === "give" ? give() : trace(id);
+  // #DN-002 のように寄付IDで選ぶ（前の #trace/DN-002 の形も読む）
+  const id = location.hash.slice(1).split("/").pop();
+  menu.innerHTML = `<li><button type="button" aria-current="page"><span class="ms" aria-hidden="true">route</span>${TITLE}</button></li>`;
+  const html = trace(id);
   if (!force && html === shown) return;
   shown = html;
   content.innerHTML = html;
@@ -149,6 +126,5 @@ async function load() {
   ov = await api.get("/municipality/overview");
   render();
 }
-menu.onclick = (e) => { const b = e.target.closest("[data-page]"); if (b) location.hash = b.dataset.page; };
-window.addEventListener("hashchange", () => { render(true); content.querySelector("h1")?.focus(); });
+window.addEventListener("hashchange", () => render(true));
 poll(load, 5000);
