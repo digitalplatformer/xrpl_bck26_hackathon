@@ -1,14 +1,18 @@
 import { Hono } from "hono";
 import type { Database } from "./db.ts";
 import { LedgerError, type Ledger } from "./ledger.ts";
+import { withJournal } from "./journal.ts";
+import { identify, listPeople, setHow } from "./people.ts";
 import * as svc from "./services.ts";
 
 /**
  * API のルート。主体ごとにパスを分ける（01）。ledger がないとき（setup の前）は、台帳を使うルートは 503 を返す。
  * 番号は spec/overview-flow.html の①〜⑧。
  */
-export function createApp(db: Database, ledger?: Ledger) {
+export function createApp(db: Database, rawLedger?: Ledger) {
   const app = new Hono();
+  // 送った取引の残高の動きをデータベースに記録する（画面の残高はここから出す。journal.ts）
+  const ledger = rawLedger && withJournal(db, rawLedger);
 
   // ヘルスチェック。データベースに SELECT 1 を送り、応答があれば ok を返す。
   app.get("/health", async (c) => {
@@ -42,10 +46,16 @@ export function createApp(db: Database, ledger?: Ledger) {
 
   // IDブリッジ：本人確認の Credential（PPID ごとに1つのアドレス）
   app.post("/id-bridge/verifications", async (c) => c.json(await svc.verifyIdentity(deps(), await c.req.json())));
+  // IDブリッジの照会：名前と生年月日の人を探し、いなければその場でアカウントを作って、本人確認の Credential を出す
+  app.post("/id-bridge/people", async (c) => c.json(await identify(deps(), await c.req.json())));
+  // 受付できる人の一覧（画面の名前の表に足す。鍵は返さない）
+  app.get("/people", async (c) => c.json(await listPeople(deps())));
 
   // ② 避難所の受付：所在 Credential と市分の給付エスクロー
   app.post("/shelters/:sid/receptions", async (c) => {
-    const r = await svc.receive(deps(), c.req.param("sid"), await c.req.json());
+    const body = await c.req.json();
+    const r = await svc.receive(deps(), c.req.param("sid"), body);
+    await setHow(db, body.citizenId, body.how);
     // 受付で在所者が増えたので、基金分を自動で配分する（③）
     await svc.autoAllocate(deps());
     return c.json(r);

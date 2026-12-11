@@ -10,6 +10,7 @@ import { createApp } from "./app.ts";
 import { type Database, openSqlite } from "./db.ts";
 import type { Ledger } from "./ledger.ts";
 import { SETTINGS } from "./services.ts";
+import { setBalance } from "./journal.ts";
 import { migrate } from "./store.ts";
 
 const KEYS = [
@@ -42,6 +43,7 @@ function fakeLedger(world: World, wallets: Record<string, Wallet>, state: { now:
     world,
     wallet: (k) => wallets[k]!,
     address: (k) => wallets[k]!.address,
+    register: (k, seed) => void (wallets[k] = Wallet.fromSeed(seed)),
     client: async () => client as never,
     now: async () => state.now,
     closedAt: async () => new Date("2026-12-10T00:05:00Z"),
@@ -83,7 +85,7 @@ const post = async (path: string, body?: unknown) => {
 beforeEach(async () => {
   w = Object.fromEntries(KEYS.map((k) => [k, Wallet.generate()]));
   const future = "2099-01-01T00:00:00Z";
-  const world = {
+  world = {
     createdAt: "2026-12-10T00:00:00Z",
     accounts: { issuer: w.issuer!.address, idBridge: w.idBridge!.address, citizens: { C01: w["citizens.C01"]!.address, C02: w["citizens.C02"]!.address } },
     mpt: { city: { issuanceId: CITY }, fund: { issuanceId: FUND } },
@@ -101,10 +103,15 @@ beforeEach(async () => {
   db = openSqlite(":memory:");
   await migrate(db);
   app = createApp(db, f.ledger);
+  // 給付用の残高（setup の補充の分）。受付は、給付用の残高で出せる日数までしか受け付けない
+  for (const sid of ["S01", "S02", "S03"]) await setBal("city", w[`shelters.${sid}.benefit`]!.address, 20);
 });
 afterEach(async () => db.close());
 
 const c1 = () => w["citizens.C01"]!.address;
+/** 残高はデータベースの仕訳から出す（journal.ts）ので、テストでも仕訳に入れる */
+let world: World;
+const setBal = (asset: "city" | "fund", account: string, value: number) => setBalance(db, world, account, asset, value);
 const s03 = () => w["shelters.S03.shelter"]!.address;
 
 /** 本人確認 → 受付（S03、被害大）まで進める */
@@ -147,9 +154,9 @@ describe("② 受付", () => {
 describe("④〜⑧ 申告から換金まで", () => {
   it("申告 → 発注（給付の完了）→ 受け取り（集金と交換）→ 換金（倍率2）", async () => {
     await registerC01();
-    state.balances.set(`${CITY}:${c1()}`, 0);
-    state.balances.set(`${FUND}:${s03()}`, 2);
-    state.now = 1015; // 1日目の FinishAfter の後
+    await setBal("city", c1(), 0);
+    await setBal("fund", s03(), 2);
+    state.now = 1035; // 1日目の FinishAfter（受付の時刻 + 30）の後
 
     expect((await post("/shelters/S03/requests", { citizenId: "C01", items: { food: 9 } })).body.error).toBe("今日伝えられる量を超えます");
     expect((await post("/shelters/S03/requests", { citizenId: "C01", items: { diaper: 1, water: 2 } })).status).toBe(200);
@@ -173,6 +180,8 @@ describe("④〜⑧ 申告から換金まで", () => {
     expect(ex.txs.map((t) => t.Amount)).toEqual([{ mpt_issuance_id: CITY, value: "40" }, { mpt_issuance_id: FUND, value: "20" }, "1"]);
     expect(decodeMemo(ex.txs[2]!.Memos[0])).toMatchObject({ type: "delivery", delivery_id: w01.id, shelter_id: "S03", items: [["water", 2], ["diaper", 1]], dispatch_id: order.body.dispatch.id, plan_hash: order.body.dispatch.planHash });
 
+    // 換金の締め切りは設けない：world.json の締め切りを過ぎていても換金できる
+    world.deadlines.fundRedeemDeadline = world.deadlines.cityRedeemDeadline = "2000-01-01T00:00:00Z";
     const red = await post("/suppliers/W01/redemptions");
     expect(red.body.city).toMatchObject({ mpt: 0.4, rlusd: 0.8 });
     expect(red.body.fund).toMatchObject({ mpt: 0.2, rlusd: 0.4 });
@@ -202,8 +211,8 @@ describe("翌日の配達の割り振り（11）", () => {
     SETTINGS.dispatchAuto = false;
     try {
       await registerC01();
-      state.balances.set(`${CITY}:${c1()}`, 0);
-      state.now = 1015;
+      await setBal("city", c1(), 0);
+      state.now = 1035;
       await post("/shelters/S03/requests", { citizenId: "C01", items: { water: 2 } });
       const order = await post("/shelters/S03/orders");
       expect(order.body.deliveries).toEqual([]);
@@ -220,7 +229,7 @@ describe("翌日の配達の割り振り（11）", () => {
 
 describe("③ 配分・キーパー・Clawback", () => {
   it("受付のあとに基金分を自動で配分する", async () => {
-    state.balances.set(`${FUND}:${w.fundReceiver!.address}`, 20);
+    await setBal("fund", w.fundReceiver!.address, 20);
     await registerC01();
     const pay = sent.at(-1)!;
     expect(pay.signer).toBe(w.fundReceiver!.address);
@@ -229,7 +238,7 @@ describe("③ 配分・キーパー・Clawback", () => {
 
   it("在所者数に比例して基金分を配る（減った分だけ）", async () => {
     await registerC01();
-    state.balances.set(`${FUND}:${w.fundReceiver!.address}`, 20);
+    await setBal("fund", w.fundReceiver!.address, 20);
     const r = await post("/municipality/allocations");
     const s3 = r.body.allocations.find((a: any) => a.shelterId === "S03");
     expect(s3).toMatchObject({ residents: 1, amount: 2, donations: ["DN-001"] });
@@ -237,7 +246,7 @@ describe("③ 配分・キーパー・Clawback", () => {
 
   it("期限を過ぎた給付エスクローをキーパーが取り消す", async () => {
     await registerC01(2);
-    state.now = 1010 + 2 * 120 + 31;
+    state.now = 1030 + 2 * 120 + 31;
     const r = await post("/keeper/cancellations");
     expect(r.body.cancelled).toHaveLength(2);
     expect(sent.at(-1)!.signer).toBe(w.keeper!.address);
@@ -247,8 +256,8 @@ describe("③ 配分・キーパー・Clawback", () => {
   });
 
   it("締め切りの後は避難所に残った分を Clawback し、未配分の基金分を発行用に返す", async () => {
-    state.balances.set(`${FUND}:${s03()}`, 1.5);
-    state.balances.set(`${FUND}:${w.fundReceiver!.address}`, 8);
+    await setBal("fund", s03(), 1.5);
+    await setBal("fund", w.fundReceiver!.address, 8);
     const r = await post("/municipality/clawbacks?force=1");
     expect(r.body.clawbacks).toEqual([{ shelterId: "S03", kind: "fund", amount: 1.5 }]);
     expect(r.body.fundReturned.amount).toBe(8);

@@ -27,8 +27,13 @@
     if (en == null) {   // 入力した名前など、辞書に載せられない文は決まった形で置き換える
       for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(t)) return s.match(/^\s*/)[0] + t.replace(RULES[i][0], function () {
         var g = arguments, tpl = RULES[i][1];
-        return tpl.replace(/\$(\d)/g, function (_, n) { return DICT[g[n]] != null ? DICT[g[n]] : g[n]; });   // 名前が辞書にあれば英語にする
+        return tpl.replace(/\$(\d)/g, function (_, n) { return DICT[g[n]] != null ? DICT[g[n]] : JA.test(g[n]) ? tr(g[n]).trim() : g[n]; });   // 名前が辞書にあれば英語にする（なければ同じ訳し方で訳す）
       }) + s.match(/\s*$/)[0];
+      // 「水 2・食料 2・おむつ 1」のような並びは、「・」で区切って1つずつ引き、全部引けたら「, 」でつなぐ
+      if (t.indexOf('・') > 0) {
+        var parts = t.split('・').map(function (p) { return tr(p).trim(); });
+        if (!parts.some(function (p) { return JA.test(p); })) return s.match(/^\s*/)[0] + parts.join(', ') + s.match(/\s*$/)[0];
+      }
       missing.add(key); return s;
     }
     var out = en.replace(/\{(\d+)\}/g, function (_, i) { return nums[i] == null ? '' : nums[i]; });
@@ -86,6 +91,7 @@
     apply();
   });
 
-  window.demoI18n = { missing: missing, get lang() { return lang; } };
+  // t：画面の文字ではない文言（confirm・alert のダイアログ）を、いまの言語にして返す
+  window.demoI18n = { missing: missing, get lang() { return lang; }, t: function (s) { return lang === 'en' ? tr(s) : s; } };
   apply();
 })();

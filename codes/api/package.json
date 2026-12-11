@@ -12,7 +12,8 @@
     "start": "tsx src/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dispatch:cases": "tsx scripts/dispatch-cases.ts"
+    "dispatch:cases": "tsx scripts/dispatch-cases.ts",
+    "seed": "tsx src/seed-main.ts"
   },
   "dependencies": {
     "@bck2026/config": "workspace:*",

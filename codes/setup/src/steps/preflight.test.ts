@@ -34,10 +34,10 @@ it("XRP だけが足りないときは null（手順0がフォーセットで補
 });
 
 it("必要な RLUSD は自主財源 + 寄付1件 × 2。済んだ送金の分は差し引く", () => {
-  expect(rlusdNeeded(demoAmounts(1), new Set())).toBe(100);
-  expect(rlusdNeeded(demoAmounts(0.01), new Set())).toBe(1);
+  expect(rlusdNeeded(demoAmounts(1), new Set())).toBe(140);
+  expect(rlusdNeeded(demoAmounts(0.01), new Set())).toBe(1.4);
   expect(rlusdNeeded(demoAmounts(1), new Set(["rlusd:ownFunds"]))).toBe(40);
-  expect(rlusdNeeded(demoAmounts(0.01), new Set(["rlusd:donor"]))).toBe(0.6);
+  expect(rlusdNeeded(demoAmounts(0.01), new Set(["rlusd:donor"]))).toBe(1);
   expect(rlusdNeeded(demoAmounts(1), new Set(["rlusd:ownFunds", "rlusd:donor"]))).toBe(0);
 });
 

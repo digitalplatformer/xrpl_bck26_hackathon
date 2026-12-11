@@ -23,12 +23,13 @@ export const DEADLINE_OFFSETS_MIN = { discountEnd: 6, fundRedeemDeadline: 8, t2C
 /** デモの値（--amount-scale を掛ける前、倍率1のとき） */
 export const DEMO = {
   /** 自主財源用に入れる RLUSD */
-  ownFundsRlusd: 60,
+  ownFundsRlusd: 100,
   /**
-   * 給付用ごとに補充する市分MPT（USD）。デザインの在所者（S01 4人・S02 1人・S03 1人）× 5日。
-   * 合計30は自主財源の RLUSD 60 ÷ 最大の倍率2 の発行上限ちょうど
+   * 給付用ごとに補充する市分MPT（USD）。デザインの在所者（S01 4人・S02 1人・S03 1人）× 5日に、
+   * 受付でその場で受け付ける人の分（S01 2人・S02 1人・S03 1人 × 5日）を足す。
+   * 合計50は自主財源の RLUSD 100 ÷ 最大の倍率2 の発行上限ちょうど
    */
-  refillUsd: { S01: 20, S02: 5, S03: 5 } as Record<ShelterId, number>,
+  refillUsd: { S01: 30, S02: 10, S03: 10 } as Record<ShelterId, number>,
   /** 給付の基本量（1人1日、USD） */
   dailyBenefitUsd: 1,
   /** 寄付1件の RLUSD */
@@ -40,6 +41,19 @@ export const DEMO = {
 } as const;
 
 export const CITIZEN_IDS = ["C01", "C02", "C03", "C04", "C05", "C06"] as const;
+
+/**
+ * setup が前もって作る市民の名前・生年月日・受け取り方（IDブリッジの照会に使う。画面の labels.js と同じ値）。
+ * これ以外の人は、受付の本人確認でその場でアカウントを作る（API の people.ts）
+ */
+export const CITIZEN_PROFILES: Record<(typeof CITIZEN_IDS)[number], { name: string; en: string; birth: string; how: "phone" | "card" }> = {
+  C01: { name: "鈴木 ひかり", en: "Hikari Suzuki", birth: "19900510", how: "phone" },
+  C02: { name: "佐藤 一郎", en: "Ichiro Sato", birth: "19450120", how: "card" },
+  C03: { name: "高橋 さち", en: "Sachi Takahashi", birth: "19870803", how: "phone" },
+  C04: { name: "田中 まさる", en: "Masaru Tanaka", birth: "19501112", how: "card" },
+  C05: { name: "伊藤 みのり", en: "Minori Ito", birth: "20010214", how: "phone" },
+  C06: { name: "渡辺 けん", en: "Ken Watanabe", birth: "19620630", how: "card" },
+};
 
 /** Testnet の RLUSD */
 export const RLUSD = {

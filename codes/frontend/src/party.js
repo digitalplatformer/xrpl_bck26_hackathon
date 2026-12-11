@@ -79,7 +79,7 @@ export async function run(button, fn) {
   try {
     return await fn();
   } catch (e) {
-    alert(e.message);
+    alert(window.demoI18n?.t(e.message) ?? e.message);
   } finally {
     if (button) button.disabled = false;
   }

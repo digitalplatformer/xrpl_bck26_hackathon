@@ -74,7 +74,7 @@ it("アドレスは wallets から", async () => {
 it("demo は倍率を掛けた額と倍率", async () => {
   const { progress, wallets } = await setupProgress();
   const w = buildWorld(progress, wallets, receptionAt, now, extra);
-  expect(w.demo).toEqual({ ownFundsRlusd: 0.6, refillUsd: { S01: 0.2, S02: 0.05, S03: 0.05 }, dailyBenefitUsd: 0.01, amountScale: 0.01 });
+  expect(w.demo).toEqual({ ownFundsRlusd: 1, refillUsd: { S01: 0.3, S02: 0.1, S03: 0.1 }, dailyBenefitUsd: 0.01, amountScale: 0.01 });
 });
 
 it("足りない鍵があれば例外", async () => {

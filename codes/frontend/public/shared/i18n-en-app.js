@@ -186,7 +186,7 @@ window.demoI18nDict = Object.assign(window.demoI18nDict || {}, {
   '色を付けた地区は、被害オラクルがスコアを書いている避難所のある地区。ほかの地区はデモではスコアがない。被害スコアは毎晩のバッチで決まり、その日の倍率は前の夜のバッチの値（1日目は初期値）。':
     'Colored districts have a shelter with a damage score from the damage oracle. Other districts have no score in this demo. Damage scores are set by a nightly batch; each day uses the previous night\'s value (day 1 uses the initial value).',
   'デモ {0}日目（全{1}日）': 'Demo day {0} (of {1})',
-  '次の日へ（夜のバッチ）': 'Next day (nightly batch)',
+  '次の日へ': 'Next day',
   '{0}日目': 'Day {0}',
   'いま換金を待っている交換はありません。': 'No exchanges are waiting for payout.',
   'まだ届いていない配達が {0} 件あります（避難所が受け取ると、交換の Batch が台帳に入り、換金できるようになる）。':
@@ -216,8 +216,6 @@ window.demoI18nDict = Object.assign(window.demoI18nDict || {}, {
     'The issuer claws back Fund MPT and City MPT left at shelters, and unallocated Fund MPT in the fund receiver returns to the issuer. Citizen and vendor balances are not clawed back. In this demo, clawback can run before the deadline (after confirming).',
   '自主財源用の残高': 'Own funds balance',
   '基金の受け取り用の残高': 'Fund receiver balance',
-  'デモでは、避難所・事業者の登録と受付端末への委任は setup で済ませている。この画面からは変更しない。':
-    'In this demo, shelter and vendor registration and delegation to the check-in terminals were done in setup. They are not changed from this screen.',
   'A市が発行': 'Issued by City A',
   '役割の証明': 'Role credential',
   '台帳のアドレス': 'Ledger address',
@@ -321,3 +319,142 @@ window.demoI18nDict = Object.assign(window.demoI18nDict || {}, {
   '渡辺 けん さん（Shelter-{0}）': 'Ken Watanabe (Shelter-{0})',
   '渡辺 けん さん': 'Ken Watanabe',
 });
+
+// ---------- 英語表示で残っていた文言（巡回して集めたもの） ----------
+Object.assign(window.demoI18nDict, {
+  // 名前（RULES の $1 から引く）
+  '鈴木 ひかり': 'Hikari Suzuki', '佐藤 一郎': 'Ichiro Sato', '高橋 さち': 'Sachi Takahashi',
+  '田中 まさる': 'Masaru Tanaka', '伊藤 みのり': 'Minori Ito', '渡辺 けん': 'Ken Watanabe',
+  // 品目の並び（「・」で区切って1つずつ引く。i18n.js）
+  '水 × {0}': 'Water × {0}', '食料 × {0}': 'Food × {0}',
+  // 市町村
+  '色を付けた地区は、被害オラクルがスコアを書いている避難所のある地区。ほかの地区はデモではスコアがない。被害スコアは毎晩のバッチで決まり、その日の倍率は前の夜のバッチの値（{0}日目は初期値）。':
+    'Colored districts have a shelter whose score the damage oracle publishes; other districts have no score in this demo. Damage scores are set by the nightly batch, and each day’s multiplier uses the previous night’s value (day {0} uses the initial value).',
+  '配達ID・品目': 'Delivery ID · items',
+  '被害スコア {0}': 'Damage score {0}',
+  '交換の Batch（Memo に避難所ID）': 'Exchange Batch (shelter ID in the Memo)',
+  '照合：品目が品目の一覧にある・基金分はおむつの行だけ・納品先は交換の Memo の避難所ID': 'Checks: items are on the item list · the fund share covers diaper lines only · the destination is the shelter ID in the exchange Memo',
+  'すべて済み': 'All done',
+  '換金する：MPT {0} → {1} RLUSD': 'Pay out: MPT {0} → {1} RLUSD',
+  '換金する：MPT {0} → 約 {1} RLUSD': 'Pay out: MPT {0} → about {1} RLUSD',
+  '給付が失効した人': 'People whose support expired',
+  '失効した給付（本）': 'Expired escrows',
+  '給付用に戻った額（MPT）': 'Returned to the benefit account (MPT)',
+  'キーパーが送る（権限のない別アカウント）': 'Sent by the keeper (a separate account with no special permissions)',
+  '{0}本の給付を給付用に戻しました（計 {1} MPT）。': 'Returned {0} escrows to the benefit accounts (total {1} MPT).',
+  '期限切れの給付エスクローの取り消し': 'Cancelling expired benefit escrows',
+  '回収しました（Clawback {0}件・未配分の返却 {1}件）。': 'Clawed back ({0} Clawback, {1} unallocated return).',
+  '基金分MPT {0}': 'Fund MPT {0}',
+  '未配分の基金分MPT {0} を返す': 'Return {0} unallocated fund MPT',
+  '避難所に残った基金分・市分と、未配分の基金分MPT（合計 {0} MPT）を回収します。よろしいですか。': 'Claw back the fund and city shares left at the shelters and the unallocated fund MPT (total {0} MPT)?',
+  '{0}日目の夜のバッチを流して、{1}日目に進めます。よろしいですか。': 'Run the night batch for day {0} and move on to day {1}?',
+  // 事業者
+  'R-{0}：市分 {1} → {2} RLUSD、基金分 {3} → {4} RLUSD を受け取りました。': 'R-{0}: received city share {1} → {2} RLUSD and fund share {3} → {4} RLUSD.',
+  'MPT の返却{0}件と RLUSD の支払い{1}件（Memo にスコア・倍率・履歴の版）': '{0} MPT returns and {1} RLUSD payments (score, multiplier and history version in the Memo)',
+  // 避難所
+  'すべて受け取りました（{0}:{1} の購入分）': 'Everything received (the {0}:{1} purchase)',
+  '{0}:{1} の購入分を受け取りました': 'Received the {0}:{1} purchase',
+  '購入しています…': 'Purchasing…',
+  '購入しました（{0}人分）': 'Purchased (for {0} people)',
+  '購入しました（{0}人分。払えない {1}人は含めていません）': 'Purchased (for {0} people; {1} who can’t pay are not included)',
+  'IDブリッジに、この名前と生年月日の人がいません（デモの市民 C{0}〜C{1} の名前と生年月日を入れてください）。': 'The ID bridge has no one with this name and date of birth (enter the name and date of birth of a demo citizen, C{0}–C{1}).',
+  '今日の支援金が始まるのを待っています（受付の直後は{0}秒ほどかかります）。': 'Waiting for today’s support to start (takes about {0} seconds right after check-in).',
+  '支援金（日ごと）': 'Support (by day)',
+  '今使える支援金': 'Support available now',
+  'USD（手元': 'USD (on hand',
+  'USD）': 'USD)',
+  '日': 'Day',
+  '期間': 'Period',
+  '届いた（購入に含めた）': 'Received (included in a purchase)',
+  '受付端末が委任で送った（受付②）': 'Sent by the check-in terminal under delegation (check-in ②)',
+  '購入のときに避難所が送った': 'Sent by the shelter at purchase',
+  '失効（取り消し待ち）': 'Expired (awaiting cancellation)',
+  '今日': 'Today',
+  '（購入に含めると届く）': '(arrives if included in a purchase)',
+  'これから': 'Upcoming',
+  '希望用品の記録': 'Request history',
+  '伝えた時刻': 'Requested at',
+  '購入に含めた': 'Included in a purchase',
+  '購入を待っている': 'Waiting for the purchase',
+  // 受益者アプリ
+  '受付で受け取れます': 'Pick up at the reception desk',
+  'この日の分は市に戻りました': 'This day’s amount went back to the city',
+  '{0}日目の分（取り消し）': 'Day {0} (cancelled)',
+  '前と同じ数を入れました': 'Filled in the same amounts as last time',
+  // 避難所の受付の結果
+  '（あと{0}秒）': '({0}s left)',
+  '受付を終える': 'Finish check-in',
+  '受付にかかった時間': 'Check-in took',
+  '秒（受付から台帳で確定するまで）': 's (from check-in until confirmed on the ledger)',
+  '・支援金 {0}日分': ' · support for {0} days',
+  '受付で送った（Batch は市町村の名前で受付端末が送る）': 'Sent at check-in (the check-in terminal sends the Batch on behalf of the city)',
+  '委任（初回だけ。本人が送る）': 'Delegation (first time only; sent by the person)',
+  'Shelter-{0}の受付端末': 'Shelter-{0} check-in terminal',
+  'CredentialAccept を委任': 'Delegate CredentialAccept',
+  'Batch ① 保有の準備（初回だけ）': 'Batch ① holding setup (first time only)',
+  'Batch の内側': 'Inside the Batch',
+  // 受益者アプリ（受け付けの期間の外）
+  '今は伝えられません': 'You can’t send requests right now',
+  '次の受け付けは': 'The next window opens at',
+  'から始まります。': '.',
+  'まだ記録はありません。': 'No records yet.',
+  // 期限切れ・失効・払えなかったとき
+  '期限が切れたため、支援金が届きません（在所の延長はこのデモでは扱いません）。': 'The stay has expired, so no more support arrives (extending a stay is not covered in this demo).',
+  '失効して給付用に戻った': 'Expired and returned to the benefit account',
+  '支援金で払えず含めなかった': 'Not included (support didn’t cover it)',
+  '支援金で払えず購入していません': 'Not purchased (support didn’t cover it)',
+  'まだありません': 'None yet',
+  'まだ受け付けた人がいません。左の「受付する」から受け付けます。': 'No one has checked in yet. Use “Check in” on the left.',
+  '希望用品を伝えた人がいません': 'No one has sent requests',
+  '代金は集めません': 'Nothing is collected for these',
+  'この環境ではカメラを使えません。HTTPS か localhost で開いてください。': 'The camera isn’t available here. Open the page over HTTPS or on localhost.',
+  'カメラを起動できません。': 'Couldn’t start the camera.',
+  // 避難所・事業者の台帳の記録
+  '市分MPT {0}': 'City MPT {0}',
+  '納品の記録 {0} drop XRP': 'Delivery record {0} drop XRP',
+  'まだ発注を受けていません。避難所が{0}:{1}に発注すると、ここに出ます。': 'No orders yet. They appear here once a shelter orders at {0}:{1}.',
+  '照合で外れた': 'Rejected by the check',
+  // 受益者アプリ
+  '受付が済みました': 'You’re checked in',
+  '伝えた物は購入されませんでした': 'Your request wasn’t purchased',
+  '今日伝えられる量を超えていたため、集計に入りませんでした。': 'It was more than you could request today, so it wasn’t included.',
+  '受け付けの期間が終わりました': 'The request period has ended',
+  'わからないときは、受付にお声がけください。': 'If you’re unsure, ask at the reception desk.',
+  '今日伝えられる量を超えていました': 'It was more than you could request today',
+  '締め切りは {0}:{1}:{2} です': 'The deadline is {0}:{1}:{2}',
+  // 寄付者
+  'まだ配分されていません。A市が避難所の在所者数に応じて配分し、枠が減った避難所に補充します。': 'Not allocated yet. City A allocates by the number of residents at each shelter and tops up shelters whose share has dropped.',
+  // 受付でその場でアカウントを作る
+  'ローカルフォーセット': 'Local faucet',
+  'アカウントの作成（{0} XRP）': 'Create the account ({0} XRP)',
+  '登録のない人なので、その場で作った': 'Not pre-registered, so created on the spot',
+  'アカウントの作成と本人確認の Credential': 'Account creation and identity Credential',
+  '給付用の残高が足りないため、受け付けられません': 'The benefit account doesn’t have enough left, so check-in isn’t possible',
+  // API のエラー（alert で出す）
+  '換金できる交換がありません': 'There are no exchanges to pay out',
+  '換金できる額がありません（品目の照合で外れた）': 'There is nothing to pay out (the items did not pass the check)',
+  '申告がありません': 'There are no requests',
+  '今日伝えられる量を超えます': 'This is more than you can request today',
+});
+
+// 名前や事業者名が入る文（$1 などは、辞書にあれば英語にする）。
+// デザインの規則（「(.+) さん」など広く当たるもの）より先に当てる
+window.demoI18nRules = [
+  [/^(マイナンバーカード|デジタルID)・(.+) さん$/, '$1 · $2'],
+  [/^API につながっています（台帳：(.+)）$/, 'Connected to the API (ledger: $1)'],
+  [/^API につながりません：(.+)$/, 'Can’t reach the API: $1'],
+  [/^(.+)を含みます$/, 'Includes $1'],
+  [/^届かなかった分：(.+)$/, 'Not delivered: $1'],
+  [/^買えなかった分：(.+)$/, 'Couldn’t buy: $1'],
+  [/^別の人（(.+) さん）のQRです。本人のスマホを映してください。$/, 'This is another person’s QR ($1). Show this person’s own phone.'],
+  [/^(.+?) ?さんの給付エスクロー$/, '$1’s benefit escrow'],
+  [/^(マイナンバーカード|デジタルID)・(.+) さん（前に確認済み）$/, '$1 · $2 (already verified)'],
+  [/^(.+) さんの受益者アプリの受付用QR（(.+)）を読み取りました$/, 'Scanned $1’s beneficiary app check-in QR ($2)'],
+  [/^この人には有効な所在の Credential があります（(.+) さん ／ (.+) ／ 在所の期限 (.+)）。同じ人に二重に支援金を出さないため、受付を止めます。$/, 'This person already holds a valid proof-of-presence credential ($1 / $2 / stay until $3). Check-in is stopped so the same person isn’t paid twice.'],
+  [/^(.+)からの換金の申請（(\d+)件）$/, 'Payout requests from $1 ($2)'],
+  [/^換金の Batch（(.+)と市が署名）$/, 'Payout Batch (signed by $1 and the city)'],
+  // 台帳のエラー（alert で出す。ledger.ts・mock-ledger.ts）
+  [/^(.+)の Batch が通りませんでした（(.+)）$/, 'The $1 Batch did not go through ($2)'],
+  [/^(.+)が台帳に入りませんでした（(.+)）$/, '$1 did not make it into the ledger ($2)'],
+  [/^偽の台帳：(\S+) の残高が足りず、エスクローを作れません$/, 'Mock ledger: $1 does not have enough balance to create the escrow'],
+].concat(window.demoI18nRules || []);

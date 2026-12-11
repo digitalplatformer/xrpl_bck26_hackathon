@@ -1,8 +1,8 @@
 // 避難所の画面。デザイン design/dashboard/shelter/（index.html・app.js）の見た目と言葉で、API（/shelters/:sid/overview 中心）につなぐ。
 // 避難所は URL の ?sid=S01（既定 S01）で選ぶ。状態は API から読み、数秒ごとに読み直す（poll）。
 // デザインとの違い：場面の切り替え（日付の行）・在所の延長・過ごす場所（在宅避難）・身分証なし・購入する数の調整は API にないので作らない。
-import { api, getWorld, poll } from "./api.js";
-import { CITIZENS, ITEMS, citizenName, findCitizen, shelterName, supplierName } from "./labels.js";
+import { api, getWorld, poll, refreshPeople } from "./api.js";
+import { CITIZENS, ITEMS, citizenName, shelterName, supplierName } from "./labels.js";
 import { esc, money, remain, timeSec, time } from "./format.js";
 import { ledgerBox, txCell } from "./ledger.js";
 
@@ -601,9 +601,12 @@ function renderReg() {
   if (r >= 2 && cid) {
     const idv = document.querySelector('input[name="r-id"]:checked').value;
     $("r-id-result").innerHTML = `<span class="ms" aria-hidden="true">check_circle</span><div><b>IDブリッジで本人を確認しました</b><span>${esc(idv)}・${esc(san(cid))}${S.regVerify?.already ? "（前に確認済み）" : ""}</span></div>`;
-    $("r-id-ledger").innerHTML = S.regVerify?.transaction
-      ? ledgerBox("本人確認の Credential", [{ txs: [{ t: "CredentialCreate", from: ACC.idBridge, to: citizenName(cid), what: "本人確認 FLOOD26:ID:VERIFIED", by: "IDブリッジが単独で送る", tx: S.regVerify.transaction }] }])
-      : "";
+    // その場でアカウントを作った人は、アカウントの作成（XRP の Payment）も出す
+    const idTxs = [
+      ...(S.regVerify?.account ? [{ t: "Payment", from: "ローカルフォーセット", to: citizenName(cid), what: "アカウントの作成（2 XRP）", by: "登録のない人なので、その場で作った", tx: S.regVerify.account }] : []),
+      ...(S.regVerify?.transaction ? [{ t: "CredentialCreate", from: ACC.idBridge, to: citizenName(cid), what: "本人確認 FLOOD26:ID:VERIFIED", by: "IDブリッジが単独で送る", tx: S.regVerify.transaction }] : []),
+    ];
+    $("r-id-ledger").innerHTML = idTxs.length ? ledgerBox(S.regVerify?.account ? "アカウントの作成と本人確認の Credential" : "本人確認の Credential", [{ txs: idTxs }]) : "";
     $("r-sig-text").textContent = `${citizenName(cid)} さんの受益者アプリの受付用QR（bck2026:citizen:${cid}）を読み取りました`;
   }
   if (r === 3 && cid) {
@@ -710,22 +713,24 @@ $("reg-next").addEventListener("click", async function () {
       setError("r-birth", birthOf(birth) ? "" : /^[0-9０-９]{8}$/.test(birth) ? "日付を確認してください。" : "生年月日を数字8桁で入力してください。");
       const invalid = $("reg").querySelector('[aria-invalid="true"]');
       if (invalid) return invalid.focus();
-      // IDブリッジに照会する（デモ：名前と生年月日を、市民 C01〜C06 に当てる）
-      const cid = findCitizen(name, birth8(birth));
-      $("r-find-error").hidden = !!cid;
-      if (!cid) {
-        $("r-find-error").textContent = "IDブリッジに、この名前と生年月日の人がいません（デモの市民 C01〜C06 の名前と生年月日を入れてください）。";
-        $("r-find-error").scrollIntoView({ block: "center" });
-        return;
-      }
+      // IDブリッジに照会する：名前と生年月日の人を探し、いなければその場でアカウントを作って、本人確認の Credential を出す
+      $("r-find-error").hidden = true;
       S.busy = true;
       renderReg();
       try {
-        S.regVerify = await api.post("/id-bridge/verifications", { ppid: `P-${cid}`, citizenId: cid });
+        S.regVerify = await api.post("/id-bridge/people", { name, birth: birth8(birth) });
       } catch (e) {
-        // 409（すでに別の組み合わせで確認済み）は、確認済みとみなして進める
-        S.regVerify = { already: true, transaction: null, note: e.message };
+        $("r-find-error").hidden = false;
+        $("r-find-error").textContent = e.message;
+        $("r-find-error").scrollIntoView({ block: "center" });
+        S.busy = false;
+        renderReg();
+        return;
+      } finally {
+        S.busy = false;
       }
+      const cid = S.regVerify.citizenId;
+      await refreshPeople();
       S.regCid = cid;
       S.regScanned = false;
       document.querySelector(`input[name="r-how"][value="${howOf(cid)}"]`).checked = true;
@@ -745,7 +750,7 @@ $("reg-next").addEventListener("click", async function () {
       S.busy = true;
       renderReg();
       try {
-        S.regResult = await api.post(`/shelters/${SID}/receptions`, { citizenId: S.regCid });
+        S.regResult = await api.post(`/shelters/${SID}/receptions`, { citizenId: S.regCid, how: document.querySelector('input[name="r-how"]:checked')?.value });
         toast(`${san(S.regCid)}を受け付けました`);
         await reload();
       } catch (e) {
