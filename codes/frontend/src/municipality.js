@@ -1,6 +1,7 @@
 // 市町村（A市 災害支援担当）の画面。デザイン design/dashboard/municipality/ の構成と見た目を、API のいまの状態で描く。
-// 読むもの：GET /municipality/overview・/world・/rates・/scores。数秒ごとに読み直す。
-// 操作：基金分の配分（POST /municipality/allocations）、期限切れの給付を戻す（POST /keeper/cancellations）、
+// 読むもの：GET /municipality/overview・/world・/rates・/scores・/demo/day。数秒ごとに読み直す。
+// 基金分の配分は API が自動で行う（受付のあとと、夜のバッチのあと）。この画面からは操作しない。
+// 操作：次の日へ（夜のバッチ。POST /demo/next-day）、期限切れの給付を戻す（POST /keeper/cancellations）、
 //       回収（POST /municipality/clawbacks?force=1）、事業者の換金（POST /suppliers/:wid/redemptions）。
 // デザインの「表示日」と場面（12月3日〜9日）は作らない。いまの状態だけを出す。
 import { api, getWorld, poll } from "./api.js";
@@ -14,7 +15,7 @@ const content = document.querySelector("#content");
 const menu = document.querySelector("#menu");
 const link = (route, label) => `<a href="#${route}">${label}</a>`;
 
-let world, ov, rates, scores;
+let world, ov, rates, scores, demoDay;
 // 直前の操作の結果（台帳の記録に出す）。{ key, text, groups }
 let last = null;
 
@@ -43,8 +44,7 @@ function overview() {
     section("財源から事業者への支払い", paymentFlow() + `<p class="map-credit">${esc(dateTime(ov.now))} 時点の累計。台帳の換金の取引から数えています。</p>`) +
     shelterStatus() +
     rateBreakdown() +
-    rateMap() +
-    allocations()
+    rateMap()
   );
 }
 
@@ -184,20 +184,6 @@ function shelterStatus() {
   );
 }
 
-// 子ども基金の配分：基金の受け取り用 → 避難所（在所者1人あたり 2 まで、減った分を補充）
-function allocations() {
-  const rows = ov.allocations.map((a) => [a.id, esc(shelterName(a.shelterId)), fmt(a.amount), a.donations.join("・"), dateTime(a.createdAt)]);
-  const lg = ov.allocations.map((a) => [tx("Payment", ACC.fund, shelterName(a.shelterId), `Memo に元の寄付 ${a.donations.join("・")}`, a.transaction)]);
-  return section(
-    "子ども基金の配分",
-    facts([["基金の受け取り用に残っている基金分MPT", fmt(ov.fundReceiver.fundMpt), "MPT"], ["配分した基金分MPT（累計）", fmt(sum(ov.allocations.map((a) => a.amount))), "MPT"]]) +
-      (rows.length ? table(["配分ID", "避難所", "基金分MPT", "元の寄付", "時刻"], rows, [2], lg) : note("まだ配分していません。")) +
-      `<p class="cash-action"><button type="button" class="pill" data-action="allocate">基金分を配分する</button></p>` +
-      note(`在所者1人あたり ${fmt(world.settings.fundPerPerson)} まで、枠が減った避難所に減った分を基金の受け取り用から送る（初回の配分と補充を兼ねる）。`) +
-      result("allocate"),
-  );
-}
-
 // 倍率別の支払額：換金で払った額を、適用した倍率ごと × 財源ごとに分ける
 function rateBreakdown() {
   const lines = redeemLines();
@@ -268,10 +254,10 @@ function rateMap() {
     .join("");
   const pins = info.filter((a) => a.rate).map((a) => `<span class="map-pin" style="${pos(a.pin)}">${esc(shelterName(a.rate.shelterId))}</span>`).join("");
   return section(
-    `地区の被害と換金倍率 <time class="map-as-of">${esc(dateOnly(ov.now))}</time>`,
+    `地区の被害と換金倍率 <time class="map-as-of">${esc(dateOnly(ov.now))}</time> <span class="nw">${demoDay.day}日目</span>`,
     `<figure class="rate-map"><div class="map-canvas"><canvas class="map-tiles" width="${MAP_W}" height="${MAP_H}" aria-hidden="true"></canvas>${svg}${labels}${pins}</div>` +
       '<figcaption class="map-credit" translate="no">Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors</figcaption></figure>' +
-      note("色を付けた地区は、被害オラクルがスコアを書いている避難所のある地区。ほかの地区はデモではスコアがない。"),
+      note(`色を付けた地区は、被害オラクルがスコアを書いている避難所のある地区。ほかの地区はデモではスコアがない。被害スコアは毎晩のバッチで決まり、その日の倍率は前の夜のバッチの値（1日目は初期値）。`),
   );
 }
 
@@ -426,14 +412,6 @@ function result(key) {
 }
 
 const actions = {
-  async allocate() {
-    const r = await api.post("/municipality/allocations");
-    const sent = r.allocations.filter((a) => a.amount > 0);
-    last = {
-      key: "allocate", title: "基金分の配分", text: sent.length ? `${sent.length}か所に配分しました（計 ${fmt(sum(sent.map((a) => a.amount)))} MPT）。` : "配分する額はありませんでした（枠が減っていない）。",
-      groups: [{ txs: sent.map((a) => tx("Payment", ACC.fund, shelterName(a.shelterId), `基金分MPT ${fmt(a.amount)}。Memo に元の寄付 ${a.donations.join("・")}`, a.transaction)) }],
-    };
-  },
   async cancel() {
     const r = await api.post("/keeper/cancellations");
     last = {
@@ -487,15 +465,24 @@ function render(force = false) {
   toggle.textContent = `メニュー・${views[page]}`;
   document.querySelectorAll("[data-page]").forEach((b) => b.setAttribute("aria-current", b.dataset.page === page ? "page" : "false"));
   document.querySelector("#now").textContent = `${dateTime(ov.now)} 現在`;
+  document.querySelector("#demo-day").textContent = `デモ ${demoDay.day}日目（全${demoDay.maxDays}日）`;
+  document.querySelector("#next-day").disabled = demoDay.day >= demoDay.maxDays;
   drawMap();
 }
 
 async function load() {
   world ??= await getWorld();
-  [ov, rates, scores] = await Promise.all([api.get("/municipality/overview"), api.get("/rates"), api.get("/scores")]);
+  [ov, rates, scores, demoDay] = await Promise.all([api.get("/municipality/overview"), api.get("/rates"), api.get("/scores"), api.get("/demo/day")]);
   render();
 }
 
+// 次の日へ：夜のバッチを流す（その日の被害スコアを公開して、次の日にする）。地図・倍率・換金の倍率がすべて変わる
+document.querySelector("#next-day").onclick = (e) => {
+  if (!confirm(`${demoDay.day}日目の夜のバッチを流して、${demoDay.day + 1}日目に進めます。よろしいですか。`)) return;
+  const b = e.currentTarget;
+  // run は終わるとボタンを押せる状態に戻すので、最後の日なら押せないようにし直す
+  run(b, async () => { await api.post("/demo/next-day"); await load(); render(true); }).then(() => { b.disabled = demoDay.day >= demoDay.maxDays; });
+};
 document.querySelector("#menu-toggle").onclick = (e) => e.currentTarget.setAttribute("aria-expanded", String(e.currentTarget.getAttribute("aria-expanded") !== "true"));
 menu.onclick = (e) => { const b = e.target.closest("[data-page]"); if (b) location.hash = b.dataset.page; };
 window.addEventListener("hashchange", () => { render(true); content.querySelector("h1, h2")?.focus?.(); });

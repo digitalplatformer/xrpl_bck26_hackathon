@@ -2,7 +2,7 @@
  * ①〜⑧の処理（spec/overview-flow.html の番号）と、キーパー・Clawback・被害スコア・IDブリッジ。
  * 規則の計算は rules.ts、台帳への送信は ledger.ts。①寄付は setup が行う。
  */
-import { DONATION_MEMO, type ItemCode, type ShelterId, type SupplierId } from "@bck2026/config";
+import { type DamageClass, DONATION_MEMO, type ItemCode, type ShelterId, type SupplierId } from "@bck2026/config";
 import { type Tx, memo, mpt, mptBalance, rlusd, rlusdBalance, roundCents } from "@bck2026/xrpl-kit";
 import { convertStringToHex } from "xrpl";
 import type { Database } from "./db.ts";
@@ -43,8 +43,19 @@ export const SETTINGS = {
   fundPerPerson: 2,
   /** 事業者の値段（06。仮の値。amountScale を掛ける） */
   prices: { water: 0.1, food: 0.2, diaper: 0.4 } as Record<ItemCode, number>,
-  /** 被害スコアの初期値（区分ごと。デモの値。07） */
-  initialScores: { small: 22, medium: 47, large: 86 },
+  /** 被害スコアの初期値（区分ごと。1日目の昼間、夜のバッチがまだ一度も流れていないときの値。07） */
+  initialScores: { small: 22, medium: 47, large: 86 } as Record<DamageClass, number>,
+  /**
+   * 夜のバッチで公開する被害スコアの事前データ（避難所の区分ごと。N 番目が N日目の夜に決まる値。07）。
+   * codes/damege-score の推定結果（results/reference_scores.csv）の、日ごとの peak を正規化した値 ×100。
+   * 実際の水害の3日目を1日目とする。大＝sata（2017）、中＝kuma（2020）、小＝hida（2020）。
+   * デモの日は maxDays（5）までなので、使うのは4日目の夜の分まで
+   */
+  scoreByDay: {
+    large: [100, 33.2, 33.2, 14.7, 14.7],
+    medium: [0, 100, 21.7, 33.2, 33.2],
+    small: [14.7, 19.3, 64.2, 21.7, 21.7],
+  } as Record<DamageClass, number[]>,
 };
 
 export const LOC_TYPE = (sid: string) => `FLOOD26:LOC:${sid}`;
@@ -79,11 +90,12 @@ export const prices = (d: Deps) =>
 // ---------- 被害スコア（07。台帳には書かない） ----------
 
 export async function scoreRows(d: Deps): Promise<ScoreRow[]> {
+  const { createdAt } = d.ledger.world;
   let rows = await d.db.query<{ district: string; from_at: string; score: number }>("SELECT district, from_at, score FROM scores");
-  if (!rows.length) {
-    // 初期値：避難所のある地区を、デモの被害区分（小・中・大）に合う値で始める
+  // いまの world（setup）の初期値がまだなければ入れる。前の setup の DB が残っていても、こちらの行のほうが新しいので後から有効になる
+  if (!rows.some((r) => r.from_at === createdAt)) {
     for (const s of Object.values(d.ledger.world.shelters)) {
-      await d.db.query("INSERT INTO scores (district, from_at, score) VALUES (?, ?, ?)", [s.district, d.ledger.world.createdAt, SETTINGS.initialScores[s.damageClass]]);
+      await d.db.query("INSERT INTO scores (district, from_at, score) VALUES (?, ?, ?)", [s.district, createdAt, SETTINGS.initialScores[s.damageClass]]);
     }
     rows = await d.db.query("SELECT district, from_at, score FROM scores");
   }
@@ -102,6 +114,37 @@ export async function addScore(d: Deps, body: { district: string; score: number;
   await scoreRows(d);
   await d.db.query("INSERT INTO scores (district, from_at, score) VALUES (?, ?, ?)", [body.district, body.from ?? nowIso(), Math.round(body.score * 10) / 10]);
   return getScores(d);
+}
+
+// ---------- デモの日（市町村アプリの「N日目」。台帳の時刻とは別に持つ） ----------
+
+const dayKey = (d: Deps) => `day:${d.ledger.world.createdAt}`;
+
+/** いま何日目か（1〜maxDays） */
+export async function getDemoDay(d: Deps) {
+  const [row] = await d.db.query<{ value: string }>("SELECT value FROM demo_state WHERE key = ?", [dayKey(d)]);
+  return { day: Number(row?.value ?? 1), maxDays: SETTINGS.maxDays };
+}
+
+/**
+ * 夜のバッチ：いまの日（N日目）の被害スコアを事前データから決めて公開し、N+1日目にする。
+ * 公開したスコアは、いまの時刻から有効になる（N+1日目の交換の倍率に使われる）
+ */
+export async function runNightBatch(d: Deps) {
+  const { day, maxDays } = await getDemoDay(d);
+  if (day >= maxDays) throw new ApiError(409, `${maxDays}日目より先には進めません`);
+  await scoreRows(d);
+  const from = nowIso();
+  const published = [];
+  for (const s of Object.values(d.ledger.world.shelters)) {
+    const score = SETTINGS.scoreByDay[s.damageClass][day - 1]!;
+    await d.db.query("INSERT INTO scores (district, from_at, score) VALUES (?, ?, ?)", [s.district, from, score]);
+    published.push({ district: s.district, score });
+  }
+  await d.db.query("INSERT INTO demo_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [dayKey(d), String(day + 1)]);
+  // 次の日の分の基金分を、減った避難所に補充する
+  await autoAllocate(d);
+  return { day: day + 1, maxDays, batchOfDay: day, published };
 }
 
 /** 避難所ごとのいまの倍率（事業者が事前に確かめる。03） */
@@ -453,6 +496,20 @@ export async function allocateFund(d: Deps) {
     results.push({ shelterId: sid, residents, balance, amount, donations, transaction: txLink(r.hash) });
   }
   return { allocations: results, reserveLeft: reserve };
+}
+
+/**
+ * 基金分の自動配分。受付のあとと、毎晩のバッチのあとに流す（市町村の画面からは操作しない）。
+ * 配分に失敗しても、元の操作（受付・夜のバッチ）は失敗にしない
+ */
+export async function autoAllocate(d: Deps) {
+  try {
+    const r = await allocateFund(d);
+    const sent = r.allocations.filter((a) => a.amount > 0);
+    if (sent.length) console.log(`基金分を自動で配分しました：${sent.map((a) => `${a.shelterId} ${a.amount}`).join("、")}`);
+  } catch (e) {
+    console.error("基金分の自動配分に失敗しました", e);
+  }
 }
 
 // ---------- ⑧ 換金（03・06） ----------

@@ -25,6 +25,8 @@ const TABLES = [
     hash TEXT NOT NULL, created_at TEXT NOT NULL)`,
   // 被害スコアの履歴（足すだけ。07）
   `CREATE TABLE IF NOT EXISTS scores (district TEXT NOT NULL, from_at TEXT NOT NULL, score REAL NOT NULL)`,
+  // デモの状態（いま何日目か など）。key は world ごとに分ける
+  `CREATE TABLE IF NOT EXISTS demo_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   // IDブリッジ：PPID ごとに1つのアドレス（07）
   `CREATE TABLE IF NOT EXISTS id_links (ppid TEXT PRIMARY KEY, address TEXT NOT NULL UNIQUE, hash TEXT NOT NULL, created_at TEXT NOT NULL)`,
   // 避難所が在所者に物資を渡した記録（台帳には書かない）

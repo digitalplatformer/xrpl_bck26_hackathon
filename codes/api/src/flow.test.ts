@@ -195,6 +195,14 @@ describe("④〜⑧ 申告から換金まで", () => {
 });
 
 describe("③ 配分・キーパー・Clawback", () => {
+  it("受付のあとに基金分を自動で配分する", async () => {
+    state.balances.set(`${FUND}:${w.fundReceiver!.address}`, 20);
+    await registerC01();
+    const pay = sent.at(-1)!;
+    expect(pay.signer).toBe(w.fundReceiver!.address);
+    expect(pay.txs[0]).toMatchObject({ TransactionType: "Payment", Destination: s03(), Amount: { mpt_issuance_id: FUND, value: "200" } });
+  });
+
   it("在所者数に比例して基金分を配る（減った分だけ）", async () => {
     await registerC01();
     state.balances.set(`${FUND}:${w.fundReceiver!.address}`, 20);
@@ -227,8 +235,19 @@ describe("被害スコア", () => {
   it("初期値は避難所の地区の区分に合わせ、足すと倍率が変わる", async () => {
     const before = await app.request("/rates");
     expect(((await before.json()) as any[]).map((x) => x.multiplier)).toEqual([1, 1.5, 2]);
-    await post("/scores", { district: "Z02", score: 74.04, from: "2026-12-10T00:00:01Z" });
+    await post("/scores", { district: "Z02", score: 74.04 });
     const after = (await (await app.request("/rates")).json()) as any[];
     expect(after[1]).toMatchObject({ score: 74, damageClass: "large", multiplier: 2 });
+  });
+
+  it("夜のバッチでその日のスコアを公開し、次の日にする（5日目より先には進めない）", async () => {
+    expect(await (await app.request("/demo/day")).json()).toEqual({ day: 1, maxDays: 5 });
+    // 1日目の夜：区分ごとの事前データの1日目（小 14.7・中 0・大 100）
+    const r = await post("/demo/next-day");
+    expect(r.body).toMatchObject({ day: 2, batchOfDay: 1 });
+    const rates = (await (await app.request("/rates")).json()) as any[];
+    expect(rates.map((x) => [x.score, x.multiplier])).toEqual([[14.7, 1], [0, 1], [100, 2]]);
+    for (const day of [3, 4, 5]) expect((await post("/demo/next-day")).body.day).toBe(day);
+    expect((await post("/demo/next-day")).status).toBe(409);
   });
 });
