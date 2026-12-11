@@ -1,22 +1,22 @@
 # check_xrpl
 
-設計が前提にしているXRPLの機能が、Testnetで想定どおりに動くかを確かめるスクリプト。項目は `spec/layers/10-xrpl-features.md`（機能ごとの前提）と `spec/layers/09-testnet-checks.md`（トランザクションごとの期待）に対応する。
+Scripts that check whether the XRPL features the design relies on behave as expected on Testnet. Items map to `spec/layers/10-xrpl-features.md` (per-feature assumptions) and `spec/layers/09-testnet-checks.md` (per-transaction expectations).
 
-| スクリプト | 機能 | 09の項目 | RLUSD | 所要 |
+| Script | Feature | Items in 09 | RLUSD | Time |
 |---|---|---|---|---|
-| `01-mpt.ts` | MPT | M-1〜M-11 | 使わない | 約1分 |
-| `02-mpt-escrow.ts` | MPTのエスクロー | E-1〜E-11 | 使わない | 約3分 |
-| `03-check.ts` | Check（RLUSD） | R-1〜R-7 | 1 使って戻す | 約2分 |
-| `04-credential.ts` | Credential | C-1〜C-6 | 使わない | 約2分 |
-| `05-delegation.ts` | 委任 | D-1〜D-7 | 使わない | 約1分 |
-| `06-batch.ts` | Batch | B-1〜B-9 | 0.6 使って戻す（`NO_RLUSD=1` で B-8 を飛ばす） | 約2分 |
-| `07-oracle.ts` | Price Oracle | O-1〜O-4 | 使わない | 約1分 |
-| `08-read.ts` | 読み取り | V-1〜V-3 | 使わない | 約3分 |
-| `09-permissioned-domain.ts` | Permissioned Domains（任意） | PD-1〜PD-3 | 使わない | 約2分 |
+| `01-mpt.ts` | MPT | M-1–M-11 | none | ~1 min |
+| `02-mpt-escrow.ts` | MPT escrow | E-1–E-11 | none | ~3 min |
+| `03-check.ts` | Check (RLUSD) | R-1–R-7 | uses 1, returns it | ~2 min |
+| `04-credential.ts` | Credential | C-1–C-6 | none | ~2 min |
+| `05-delegation.ts` | Delegation | D-1–D-7 | none | ~1 min |
+| `06-batch.ts` | Batch | B-1–B-9 | uses 0.6, returns it (`NO_RLUSD=1` skips B-8) | ~2 min |
+| `07-oracle.ts` | Price Oracle | O-1–O-4 | none | ~1 min |
+| `08-read.ts` | Reads | V-1–V-3 | none | ~3 min |
+| `09-permissioned-domain.ts` | Permissioned Domains (optional) | PD-1–PD-3 | none | ~2 min |
 
-各スクリプトの先頭のコメントに、何を確かめるかを書いてある。amendment（T0-1）とリザーブ（T0-2）は各スクリプトの最初に記録する。
+The comment at the top of each script says what it checks. Amendments (T0-1) and reserves (T0-2) are recorded at the start of each script.
 
-## 実行
+## Running
 
 ```sh
 cd hackathon/codes/check-xrpl
@@ -24,21 +24,21 @@ pnpm exec tsx 01-mpt.ts
 NO_RLUSD=1 pnpm exec tsx 06-batch.ts
 ```
 
-`hackathon/codes` の pnpm ワークスペースの1つ（`@bck2026/check-xrpl`）。先に `hackathon/codes` で `pnpm install` しておく。
+This is a package in the `hackathon/codes` pnpm workspace (`@bck2026/check-xrpl`). Run `pnpm install` in `hackathon/codes` first.
 
-- ローカルフォーセット（`hackathon/.state/local-faucet.json`）が要る。アカウントは毎回新しく作り、XRPはローカルフォーセットから配る（足りなければXRPのフォーセットで補充する）。
-- 同じローカルフォーセットから送るので、スクリプトは1本ずつ順に動かす（並べて動かすとシーケンスがぶつかる）。
-- 結果は画面に出し、`results/<スクリプト名>.json` にも書く（ハッシュとエクスプローラのURLつき）。
+- Requires the local faucet (`hackathon/.state/local-faucet.json`). Accounts are created fresh each run and funded with XRP from the local faucet (topped up from the XRP faucet if short).
+- All scripts send from the same local faucet, so run them one at a time (in parallel, sequence numbers collide).
+- Results are printed and also written to `results/<script name>.json` (with hashes and explorer URLs).
 
-## 判定
+## Verdicts
 
-| 記号 | 意味 |
+| Mark | Meaning |
 |---|---|
-| ✅ | 期待どおり。「拒否」が期待の項目は、台帳が拒否したら ✅ |
-| ⚠️ | 拒否はされたが、結果コードが期待と違う |
-| ❌ | 期待と違う（通るはずが拒否された、拒否されるはずが通った） |
-| ℹ️ | 判定せずに値を記録した（手数料、所要時間など） |
+| ✅ | As expected. For items expected to be rejected, ✅ means the ledger rejected it |
+| ⚠️ | Rejected, but with a different result code than expected |
+| ❌ | Not as expected (rejected when it should pass, or passed when it should be rejected) |
+| ℹ️ | Value recorded without a verdict (fees, durations, etc.) |
 
-## しくみ（lib.ts）
+## How it works (lib.ts)
 
-xrpl.js の `Wallet.sign` は送信前に手元で中身を検査するので、「台帳が拒否するはず」のトランザクション（9件のBatch、1025バイトのメタデータなど）が台帳に届かない。`lib.ts` は検査を通さずに直接署名して送り、台帳が返した結果コードをそのまま記録する。Batch の共同署名（BatchSigners）も `lib.ts` で付ける。
+xrpl.js `Wallet.sign` validates transactions locally before sending, so transactions the ledger is supposed to reject (a Batch of 9, 1025-byte metadata, etc.) never reach it. `lib.ts` signs and submits directly without that validation, and records the result code the ledger returns as is. It also adds Batch co-signatures (BatchSigners).

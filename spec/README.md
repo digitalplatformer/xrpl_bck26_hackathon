@@ -1,19 +1,19 @@
 # memos
 
-設計の資料。ファイルによって役割が違い、仕様として扱うのは `layers/` だけである。
+Design documents. Each file has a different role; only `layers/` is treated as the spec.
 
-| ファイル | 役割 | 書き換えるとき |
+| File | Role | Update when |
 |---|---|---|
-| `status.md` | Testnetで確かめた前提、実装の状況と残り作業、未決の論点 | 仕様を決めたとき、作業が進んだとき |
-| `overview-flow.html` | 全体の流れの図解。寄付者・市町村・避難者・避難所・事業者のあいだのお金と物資の流れと、各ステップの説明。細かい仕様は `layers/` を見る | 全体の流れが変わったとき |
-| `layers/` | 現在の仕様。00が全体の地図と決まったこと、01〜08が主体ごとの仕様、09・10がTestnetでの確認項目、11が配達の割り振りのエージェント | 論点が決まったとき |
-| `hackathon.md` | ハッカソンの要項と主催者の回答。仕様を判断するときの基準 | 主催者から新しい回答が来たとき |
+| `status.md` | Assumptions verified on Testnet, implementation status, remaining work, open questions | A spec decision is made or work progresses |
+| `overview-flow.html` | Illustrated overall flow: money and goods between donor, municipality, evacuees, shelters and suppliers, with each step explained. See `layers/` for details | The overall flow changes |
+| `layers/` | Current spec. 00 is the overall map and decisions, 01–08 are per-actor specs, 09–10 are Testnet check items, 11 is the dispatch agent | An open question is settled |
+| `hackathon.md` | Hackathon requirements and the organizers' answers. The yardstick for spec decisions | The organizers send a new answer |
 
-Testnetでの確認の結果と、そこから出た次のアクションは `../codes/check-xrpl/NEXT_ACTIONS.md` にある。
+Testnet check results and the resulting next actions are in `../codes/check-xrpl/NEXT_ACTIONS.md`.
 
-## 読む順番
+## Reading order
 
-1. `overview-flow.html`：全体の流れの図解
-2. `status.md`：何が残っているか
-3. `layers/00-overview.md`：全体の地図と決まったことの一覧
-4. 作業する主体のメモ（`layers/01`〜`08`）
+1. `overview-flow.html`: illustrated overall flow
+2. `status.md`: what remains
+3. `layers/00-overview.md`: overall map and list of decisions
+4. The memo for the actor you are working on (`layers/01`–`08`)
