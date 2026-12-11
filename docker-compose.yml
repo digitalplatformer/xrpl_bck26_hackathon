@@ -1,27 +1,38 @@
-# Start the API and frontend against XRPL Testnet: ./setup.sh (or docker compose up --build -d)
-# Requires codes/.state/world.json, keys.json (written by setup) and .state/local-faucet.json
+# Set up the ledger and start the API and frontend against XRPL Testnet: ./setup.sh
+# Requires .state/local-faucet.json
 x-app: &app
   build: ./codes
   image: bck2026-app
   init: true
 
+x-ledger: &ledger
+  environment:
+    XRPL_WSS: ${XRPL_WSS:-wss://s.altnet.rippletest.net:51233}
+    FAUCET_KEY_PATH: /faucet/local-faucet.json
+    DATABASE_PATH: data/api.sqlite3
+    DAY_SECONDS: ${DAY_SECONDS:-120}
+  volumes:
+    # world.json / keys.json / setup-state.json written by setup (shared with host codes/.state)
+    - ./codes/.state:/app/.state
+    # Local faucet key
+    - ./.state:/faucet:ro
+    # API SQLite database (shared with host codes/api/data)
+    - ./codes/api/data:/app/api/data
+
 services:
+  # Ledger setup on Testnet. Completed steps are skipped, so it is safe to run every time
+  setup:
+    <<: [*app, *ledger]
+    working_dir: /app/setup
+    command: ["pnpm", "start", "--", "--amount-scale", "${AMOUNT_SCALE:-1}"]
+
   api:
-    <<: *app
+    <<: [*app, *ledger]
     working_dir: /app/api
     command: ["pnpm", "start"]
-    environment:
-      XRPL_WSS: ${XRPL_WSS:-wss://s.altnet.rippletest.net:51233}
-      FAUCET_KEY_PATH: /faucet/local-faucet.json
-      DATABASE_PATH: data/api.sqlite3
-      DAY_SECONDS: ${DAY_SECONDS:-120}
-    volumes:
-      # world.json / keys.json written by setup (shared with host codes/.state)
-      - ./codes/.state:/app/.state
-      # Local faucet key (funds accounts created at reception)
-      - ./.state:/faucet:ro
-      # API SQLite database (shared with host codes/api/data)
-      - ./codes/api/data:/app/api/data
+    depends_on:
+      setup:
+        condition: service_completed_successfully
     ports: ["8787:8787"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

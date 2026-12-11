@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and start the API and frontend (connected to XRPL Testnet) with Docker in one command
+# Set up the ledger and start the API and frontend (XRPL Testnet) with Docker in one command
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -9,12 +9,10 @@ else
   dc() { docker-compose "$@"; }
 fi
 
-for f in codes/.state/world.json codes/.state/keys.json .state/local-faucet.json; do
-  [[ -f "$f" ]] || { echo "$f がありません（README の「Testnet で動かす」を見てください）" >&2; exit 1; }
-done
-mkdir -p codes/api/data
+[[ -f .state/local-faucet.json ]] || { echo ".state/local-faucet.json がありません（README の Local faucet を見てください）" >&2; exit 1; }
+mkdir -p codes/.state codes/api/data
 
-dc up --build -d --wait
+dc up --build -d --wait api frontend
 
 cat <<MSG
 

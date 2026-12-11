@@ -3,37 +3,25 @@
 ## Run (Docker)
 
 ```sh
-./setup.sh             # build and start the API (:8787) and frontend (:5173)
+./setup.sh             # set up the ledger on Testnet, then start the API (:8787) and frontend (:5173)
 docker compose down    # stop
 ```
 
-The following files are required (not tracked in git):
-
-- `.state/local-faucet.json`: local faucet key (`{ "seed": "..." }`, see below)
-- `codes/.state/world.json` and `keys.json`: created by the ledger setup below
-
-## Local faucet
-
-`.state/local-faucet.json`:
+The only file you need to prepare is `.state/local-faucet.json` (not tracked in git):
 
 ```json
 { "seed": "sEdXXXXXXXXXXXXXXXXXXXXXXXXXXXX" }
 ```
 
-This Testnet account must hold **140 RLUSD** (issuer `rpcFL7MzZvGYFCihoUx9nrhhgAp4nSDdvG`) before running the ledger setup with `--amount-scale 1`.
+This Testnet account must hold **140 RLUSD** (issuer `rpcFL7MzZvGYFCihoUx9nrhhgAp4nSDdvG`) before the first run. The ledger setup uses it once and writes `codes/.state/`; later runs skip completed steps and use no more RLUSD.
 
-## Ledger setup (first time only)
-
-Requires Node.js 24+ and pnpm.
+Right before the demo, pre-register evacuees:
 
 ```sh
-cd codes
-pnpm install
-pnpm --filter @bck2026/setup start -- --amount-scale 1   # uses 140 RLUSD
-pnpm api:seed                                            # right before the demo, while the API is running: pre-registers evacuees
+docker compose run --rm api pnpm seed
 ```
 
-To start over, return the RLUSD with `pnpm --filter @bck2026/setup reclaim`, then delete `codes/.state/`.
+To start over, delete `codes/.state/` and run `./setup.sh` again (another 140 RLUSD).
 
 ## Screens
 
