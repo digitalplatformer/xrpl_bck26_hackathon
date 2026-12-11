@@ -11,7 +11,8 @@
     "dev:mock": "MOCK_LEDGER=1 DATABASE_PATH=:memory: tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dispatch:cases": "tsx scripts/dispatch-cases.ts"
   },
   "dependencies": {
     "@bck2026/config": "workspace:*",
