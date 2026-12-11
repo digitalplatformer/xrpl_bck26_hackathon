@@ -1,52 +1,74 @@
 # xrpl_bck26_hackathon
 
-## 使い方
+**Relief payments with a damage multiplier**: tokens spent in hard-hit areas are redeemed by suppliers at up to ×2. This pays local businesses more for delivering supplies, not just money, to evacuees where they are hardest to reach.
 
-Node.js 24 以上と pnpm が要る。
+Demo video: [demo.mp4](demo.mp4)
 
-```sh
-cd codes
-pnpm install
-```
+## Why
 
-### Testnet なしで画面を見る
+- **Money alone is not enough.** What matters is that evacuees actually receive the supplies they need.
+- **Mobilize local businesses.** We assume the government covers the bare minimum. To deliver more on top of that, we want help from local businesses that have stock, such as convenience stores and warehouses.
+- **Incentives for hard-to-reach areas.** Purchases in areas that are hard to reach (high damage score) pay suppliers in tokens with a higher exchange multiplier. Delivering there earns more when the tokens are redeemed, which gives local businesses a reason to go.
+- **Traceable donations.** Donors can check on-chain that their money was used as intended. In this demo, a donation to a children's fund is applied automatically to children's items (diapers).
 
-```sh
-pnpm api:mock        # 偽の台帳で API を起動（http://localhost:8787）
-pnpm frontend:dev    # 画面（http://localhost:5173）
-```
-
-偽の台帳は、起動するたびに空の状態から始まる。起動時に、在所者（S01 の C02・C03・C04、S02 の C05、S03 の C06）を先に受け付けておく。
-
-### Testnet で動かす
+## Run (Docker)
 
 ```sh
-pnpm --filter @bck2026/setup start -- --amount-scale 1   # 台帳の準備（初回だけ）
-pnpm api:dev                                             # API
-pnpm api:seed                                            # 在所者を先に受け付け、期限切れの給付を作る（デモの直前に。API と別のターミナルで）
-pnpm frontend:dev                                        # 画面
+./setup.sh             # set up the ledger on Testnet, then start the API (:8787) and frontend (:5173)
+docker compose down    # stop
 ```
 
-`api:seed` は、S01 に C02・C03、S02 に C05、S03 に C06 を受け付けておく（IDブリッジの本人確認と②受付。`api/src/seed.ts`）。C04 は給付を 1日 15秒 × 2日で受け付け、期限が過ぎるまで待つ（1分ほど）。デモでは市町村の「期限切れの給付を戻す」が最初から押せる。デモでは C01 を画面から受け付ける。給付エスクローは受付の時刻から数え、5日分（`DAY_SECONDS` 120 なら10分）で切れるので、デモの直前に流す。流し直すと、所在が有効な人は飛ばす。
+The only file you need to prepare is `.state/local-faucet.json` (not tracked in git):
 
-setup が `codes/.state/` に `world.json` と鍵を書き出す。setup 1回で RLUSD を 140 使う（自主財源 100・寄付 40）。やり直すときは、`pnpm --filter @bck2026/setup reclaim` で配った RLUSD をローカルフォーセットに戻してから `codes/.state/` を消す。
+```json
+{ "seed": "sEdXXXXXXXXXXXXXXXXXXXXXXXXXXXX" }
+```
 
-### 画面
+This Testnet account must hold **140 RLUSD** before the first run. The ledger setup uses it once and writes `codes/.state/`; later runs skip completed steps and use no more RLUSD.
 
-| URL | 画面 |
-|---|---|
-| `/shelter/?sid=S01` | 避難所（受付・発注・受け取り） |
-| `/beneficiary/?cid=C01` | 受益者アプリ（希望用品を伝える） |
-| `/municipality/` | 市町村（配分・換金・回収） |
-| `/supplier/?wid=W01` | 事業者（換金） |
-| `/donor/` | 寄付者 |
+Right before the demo, pre-register evacuees:
 
-デモの流れは次のとおり。デモの1日は2分。
+```sh
+docker compose run --rm api pnpm seed
+```
 
-1. 避難所で受付する
-2. 受益者アプリで希望用品を伝える
-3. 避難所で購入する
-4. 避難所で受け取る
-5. 事業者で換金する
+To start over, delete `codes/.state/` and run `./setup.sh` again (another 140 RLUSD).
 
-デモの画面ごとの操作と時間の決まりは `DEMO.md`。詳しくは `codes/api/README.md`・`codes/frontend/README.md`・`codes/setup/README.md` を見る。
+## What it does
+
+Disaster-relief payments on XRPL Testnet, with two donors: a municipality and a donor (a children's fund).
+
+- **Benefits**: the municipality issues an MPT backed by its own RLUSD and gives each evacuee daily, time-limited escrows. Eligibility is presence at a shelter, verified through a mock government digital ID (one address per person, to block double claims).
+- **Donations**: the donor pays RLUSD, and the municipality mints a fund MPT against it in the same Batch. The fund is allocated to shelters by headcount and pays 50% of diaper costs automatically.
+- **Purchasing**: evacuees request supplies (in the app, or by staff for people without phones). Shelters order from suppliers, and the goods-for-MPT exchange is a Batch signed by both sides.
+- **Redemption**: suppliers return MPTs to the municipality for RLUSD multiplied by the shelter's damage multiplier (×1 / ×1.5 / ×2 from a damage score), so harder-to-reach shelters pay more.
+- **Expiry and return**: unused escrows are cancelled back to the municipality after expiry, and leftover shelter balances are clawed back.
+
+Every transfer of value goes through the ledger, so the donor can trace where the money went.
+
+## Demo simplifications
+
+- **Small, fictional world**: 1 municipality, 3 shelters, 2 suppliers, 6 citizens, 3 items (water, food, diapers).
+- **Damage score only**: the multiplier depends only on the damage score. In practice, logistics such as distance and available trucks would also matter.
+- **One donation target**: the only donation recipient is the children's fund.
+## Damage score
+
+`codes/damege-score/DamageScore.ipynb` estimates a damage score (0–100) per area from past river flood data (Chikuma, Kuma, Sata and Hida rivers, hourly).
+
+- **Inputs**: rainfall, river water level and simulated inundation rate, each classified as normal / caution / danger.
+- **Model**: an inverse Potts model fitted by exact maximum likelihood (only 27 state combinations, so no approximation). The score is the posterior expected severity, not observed damage.
+- **To multipliers**: the daily peak score is min-max normalized across all sites and split at 0.3 / 0.7 into small / medium / large damage (×1 / ×1.5 / ×2).
+- **In the demo**: three sites' daily values are precomputed (`SETTINGS.scoreByDay` in the API) and published one day at a time by the municipality's "next day" button.
+
+## Dispatch agents
+
+![Dispatch agents reaching consensus](consensus.gif)
+
+After shelters place orders, a municipality agent and one agent per supplier agree on which supplier delivers what to which shelter (`codes/api/src/dispatch.ts`).
+
+1. The municipality agent collects demand per shelter, with each shelter's multiplier.
+2. Each supplier agent submits an offer: stock per item, how many shelters it can visit, and shelters it cannot reach.
+3. The municipality agent assigns by fixed rules: highest-multiplier shelters first, one supplier per shelter, choosing the supplier with the lowest cumulative expected redemption so the multiplier bonus is spread out.
+4. Suppliers reply ACK or NACK (with a revised offer); at most one retry.
+
+The rules decide the assignment, not an LLM. The plan is recorded off-chain, and its hash goes into the exchange Batch memo so anyone can recheck it later.
