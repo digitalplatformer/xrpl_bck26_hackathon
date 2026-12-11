@@ -237,7 +237,8 @@ export async function receive(d: Deps, sid: string, body: { citizenId: string; d
   // ② 所在 Credential と給付エスクロー
   // 台帳の時刻は10秒単位に丸めて進むので、Batch が入る台帳の時刻より後になるよう余裕を取る
   // （FinishAfter が過去だと EscrowCreate が失敗し、Batch 全体が未適用になる）
-  const start = now + 30;
+  // 保有の準備（上の4件）で20秒ほどたつので、台帳の時刻はここで読み直す
+  const start = (await d.ledger.now()) + 30;
   const schedule = escrowSchedule(start, days, timing.daySeconds, timing.graceSeconds);
   const locExpiration = start + days * timing.daySeconds;
   const daily = world.demo.dailyBenefitUsd;
