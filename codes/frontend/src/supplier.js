@@ -5,7 +5,7 @@ import { api, getWorld, poll } from "./api.js";
 import { dateTime, itemsText } from "./format.js";
 import { ITEMS, itemName, shelterName, supplierName } from "./labels.js";
 import { ledgerBox } from "./ledger.js";
-import { LEVEL, esc, fmt, header, note, rateText, round, run, section, shortAddr, sum, table, tx } from "./party.js";
+import { esc, fmt, header, note, round, run, section, shortAddr, sum, table, tx } from "./party.js";
 
 // 初めの在庫（デザインの仮の値。品目は3つ）
 const INITIAL_STOCK = { W01: { water: 120, food: 80, diaper: 40 }, W02: { water: 100, food: 100, diaper: 30 } };
@@ -70,11 +70,19 @@ function render(force = false) {
     `<p class="cash-action"><button type="button" class="pill" data-redeem${pending.length ? "" : " disabled"}>換金する${pending.length ? `：MPT ${fmt(mpt)} → 約 ${fmt(est)} RLUSD` : "（換金できる交換はありません）"}</button></p>` +
     note("受け取った市分・基金分の MPT を市に戻し、納品先の避難所の倍率を掛けた RLUSD を受け取る。倍率は交換の時点の被害で決まる（見込みはいまの倍率で数えた額）。") +
     (last ? `<p class="note action-result" role="status">${esc(last.text)}</p>${ledgerBox(last.title, last.groups)}` : "");
-  const rateTable = table(
-    ["納品先の避難所", "被害スコア", "被害区分", "いまの換金倍率"],
-    rates.map((r) => [esc(shelterName(r.shelterId)), Number(r.score).toFixed(1), `被害${LEVEL[r.damageClass].name}`, rateText(r.multiplier)]),
-    [1, 3],
-  );
+  // 明日の納品予定：避難所が発注して、まだ届けていない配達（届けると避難所が受け取り、交換の Batch が送られる）
+  const planned = deliveries.filter((d) => d.state === "ordered");
+  const plannedTotal = (code) => sum(planned.map((d) => d.items[code] ?? 0));
+  const planTable = planned.length
+    ? table(
+        ["納品先の避難所", "配達ID", "品目"],
+        [
+          ...planned.map((d) => [esc(shelterName(d.shelterId)), `<span class="nw-id">${esc(d.id)}</span>`, esc(itemsText(d.items, itemName))]),
+          ["<b>合計</b>", "", `<b>${esc(itemsText(Object.fromEntries(codes.map((c) => [c, plannedTotal(c)])), itemName))}</b>`],
+        ],
+        [],
+      ) + note("避難所が19:00に発注した物を、翌朝届けます。届けた数で避難所が受け取り、代金が払われます。")
+    : note("納品の予定はありません。避難所が19:00に発注すると、ここに出ます。");
   const history = redemptions.length
     ? table(
         ["換金ID", "時刻", "市分（MPT → RLUSD）", "基金分（MPT → RLUSD）", "受け取った額（RLUSD）"],
@@ -89,7 +97,7 @@ function render(force = false) {
     section("事業所", idCard) +
     section("持っている物資", stockTable + note("在庫は事業者の手元の記録で、台帳には載せません（物資のトークンは作らない）。納品済みの数は、避難所と署名した交換の Batch の納品の記録の累計です。値段は事業者が提示した一般的な値段（仮の値）。")) +
     section("納品と換金", delivTable + redeem) +
-    section("避難所ごとの換金倍率", rateTable) +
+    section("明日の納品予定", planTable) +
     section("換金の履歴", history);
   if (!force && html === shown) return;
   shown = html;
