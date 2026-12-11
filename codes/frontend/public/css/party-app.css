@@ -11,4 +11,4 @@
 /* 市町村トップの財源と給付の状況：3つを1行に並べる（狭い幅では縦に並べる） */
 @media (min-width:761px){#content .section-body > .facts.facts-3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* 寄付者：上の数字のカードと、基金の行き先（trace）の間をあける */
-#content > .summary + .trace{margin-block-start:var(--section-gap,64px)}
+#content > .summary + .trace{margin-block-start:calc(var(--section-gap,64px) * 1.5)}
