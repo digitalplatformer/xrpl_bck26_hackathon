@@ -1,7 +1,8 @@
 // 画面に出す名前。台帳と API は ID（S01・C01・W01 など）だけを持つので、デモの見た目の名前をここで当てる。
-// 名前はデザイン（design/dashboard/shelter-demo-data.js）の値。被害区分・倍率は API（/world・/rates）の値を使う。
+// 名前はデザイン（design/dashboard/shelter-demo-data.js）の値（避難所だけは ID の形）。被害区分・倍率は API（/world・/rates）の値を使う。
 
-export const SHELTER_NAMES = { S01: "A市立第一小学校", S02: "中央公民館", S03: "北部体育館" };
+// 避難所は ID で出す（Shelter-1 など）
+export const SHELTER_NAMES = { S01: "Shelter-1", S02: "Shelter-2", S03: "Shelter-3" };
 export const DISTRICT_NAMES = { Z01: "南部地区", Z02: "中央地区", Z03: "北部地区" };
 export const SUPPLIER_NAMES = { W01: "事業者X", W02: "事業者Y" };
 export const CITIZENS = {
