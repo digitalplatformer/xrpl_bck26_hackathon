@@ -1,5 +1,5 @@
-# Testnet で API と画面を立ち上げる：./setup.sh（または docker compose up --build -d）
-# 前提：codes/.state/world.json・keys.json（setup が書く）と .state/local-faucet.json があること
+# Start the API and frontend against XRPL Testnet: ./setup.sh (or docker compose up --build -d)
+# Requires codes/.state/world.json, keys.json (written by setup) and .state/local-faucet.json
 x-app: &app
   build: ./codes
   image: bck2026-app
@@ -16,11 +16,11 @@ services:
       DATABASE_PATH: data/api.sqlite3
       DAY_SECONDS: ${DAY_SECONDS:-120}
     volumes:
-      # setup が書いた world.json・keys.json（ホストの codes/.state と共有）
+      # world.json / keys.json written by setup (shared with host codes/.state)
       - ./codes/.state:/app/.state
-      # ローカルフォーセットの鍵（受付でその場で作るアカウントに XRP を送る）
+      # Local faucet key (funds accounts created at reception)
       - ./.state:/faucet:ro
-      # API の SQLite（ホストの codes/api/data と共有）
+      # API SQLite database (shared with host codes/api/data)
       - ./codes/api/data:/app/api/data
     ports: ["8787:8787"]
     healthcheck:

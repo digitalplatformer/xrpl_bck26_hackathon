@@ -1,11 +1,11 @@
-# setup・api・seed・frontend で共通に使うイメージ（codes/ をまるごと入れる）
+# Shared image for api and frontend (copies the whole codes/ directory)
 FROM node:24-slim
 
 RUN npm install -g pnpm@11.1.3
 
 WORKDIR /app
 
-# 依存だけ先に入れて、ソースを変えたときもキャッシュが効くようにする
+# Install dependencies first so the layer stays cached when only sources change
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
 COPY api/package.json api/
 COPY frontend/package.json frontend/

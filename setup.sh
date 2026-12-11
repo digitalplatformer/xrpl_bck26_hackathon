@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# コマンド1つで、Testnet につながる API と画面を Docker で立ち上げる
+# Build and start the API and frontend (connected to XRPL Testnet) with Docker in one command
 set -euo pipefail
 cd "$(dirname "$0")"
 
