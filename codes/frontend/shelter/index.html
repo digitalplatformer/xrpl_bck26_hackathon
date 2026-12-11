@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>避難所（デモ）</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block">
+<link rel="stylesheet" href="/shared/demo-bar.css">
+<link rel="stylesheet" href="/css/shelter.css">
+<link rel="stylesheet" href="/css/shelter-app.css">
+</head>
+<body>
+<!-- 画面の外：デモ用の操作（見る画面の切り替えと「台帳の記録を表示する」。src/appbar.js が中身を入れる） -->
+<aside class="demo" id="demo-bar" data-app="shelter"></aside>
+<div class="app">
+  <!-- 左：避難所の名前とナビ（デザイン design/dashboard/shelter/index.html と同じ構造） -->
+  <aside class="side">
+    <div class="place"><b id="side-name"></b><span>A市<span id="side-date" hidden></span></span></div>
+    <button type="button" class="pill" id="open-reg"><span class="ms" aria-hidden="true">person_add</span>受付する</button>
+    <nav class="nav" aria-label="画面の切り替え">
+      <button type="button" id="menu-toggle" aria-controls="menu" aria-expanded="false">メニュー・ホーム</button>
+      <ul id="menu">
+        <li><button type="button" data-view="today" aria-current="page"><span class="ms" aria-hidden="true">home</span>ホーム</button></li>
+        <li><button type="button" data-view="people"><span class="ms" aria-hidden="true">group</span>在所者<span class="count num" id="nav-people"></span></button></li>
+        <li><button type="button" data-view="orders"><span class="ms" aria-hidden="true">checklist</span>希望用品</button></li>
+        <li><button type="button" data-view="deliveries"><span class="ms" aria-hidden="true">inventory_2</span>受け取り・配布</button></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <!-- ホーム：次にやること と 1日の流れ -->
+    <section class="view" id="v-today" aria-labelledby="today-title">
+      <header class="page-head"><div><h1 id="today-title"></h1></div></header>
+
+      <section class="section" aria-labelledby="todo-title">
+        <div class="section-head"><h2 id="todo-title">次にやること</h2></div>
+        <ol class="card todo" id="todo"></ol>
+      </section>
+
+      <section class="section" aria-labelledby="progress-title">
+        <div class="section-head"><h2 id="progress-title">1日の流れ</h2></div>
+        <dl class="summary facts">
+          <div class="card stat"><dt>希望用品を伝えた人</dt><dd id="h-told"></dd><div class="meter" id="h-told-meter" aria-hidden="true"><span></span></div><p class="sub" id="h-told-sub"></p></div>
+          <div class="card stat" id="stat-deadline"><dt id="h-deadline-label">締め切りまで</dt><dd id="h-deadline"></dd><p class="sub" id="h-deadline-sub"></p></div>
+          <div class="card stat"><dt>業者からの受け取り</dt><dd id="h-deliv"></dd><p class="sub" id="h-deliv-sub"></p></div>
+        </dl>
+      </section>
+    </section>
+
+    <!-- 在所者 -->
+    <section class="view" id="v-people" aria-labelledby="people-title" hidden>
+      <button type="button" id="back-people" class="return-nav" hidden><span aria-hidden="true">←</span><span id="return-label">在所者一覧に戻る</span></button>
+      <header class="page-head" id="people-head"><div><h1 id="people-title">在所者<small id="people-count"></small></h1></div></header>
+      <div class="people-content">
+        <div id="people-list"></div>
+        <section class="detail" id="person" aria-labelledby="person-title"></section>
+      </div>
+    </section>
+
+    <!-- 希望用品：在所者が伝えた数の集計と、払えない人と、購入 -->
+    <section class="view" id="v-orders" aria-labelledby="orders-title" hidden>
+      <header class="page-head"><div><h1 id="orders-title">希望用品</h1></div></header>
+      <section class="section" id="orders-cannot" aria-labelledby="cannot-title" hidden>
+        <div class="section-head"><h2 id="cannot-title">支援金で払えないため、購入に含めない人</h2></div>
+        <ul class="card pending-list" id="cannot-people"></ul>
+      </section>
+      <section class="section" aria-labelledby="purchase-title">
+        <div class="section-head"><h2 id="purchase-title">締め切りに購入する物</h2><p id="purchase-sub"></p></div>
+        <div class="table-wrap"><table><thead><tr><th scope="col">品目</th><th scope="col" class="n">在所者が伝えた数</th><th scope="col" class="n" id="buy-column">購入する数</th></tr></thead><tbody id="item-rows"></tbody></table></div>
+        <div class="entry-actions purchase-actions" id="purchase-actions"></div>
+        <div id="order-ledger"></div>
+      </section>
+    </section>
+
+    <!-- 受け取り・配布：① 受け取る（配達ごと）→ ② 配る（人ごと）、受け取りの履歴 -->
+    <section class="view" id="v-deliveries" aria-labelledby="deliv-title" hidden>
+      <header class="page-head"><div><h1 id="deliv-title">受け取り・配布<small id="deliv-batch" hidden></small></h1></div></header>
+      <section class="section" id="recv-section" aria-labelledby="recv-title">
+        <div class="section-head"><h2 id="recv-title">受け取る</h2><p id="recv-count"></p></div>
+        <div id="deliveries"></div>
+      </section>
+      <section class="section" id="dist-section" aria-labelledby="dist-title">
+        <div class="section-head"><h2 id="dist-title">配る</h2><p id="dist-count"></p></div>
+        <div class="table-wrap"><table class="dist"><colgroup><col class="c-name"><col><col class="c-give"></colgroup>
+          <thead><tr><th scope="col">名前</th><th scope="col">渡す物</th><th scope="col">渡した</th></tr></thead><tbody id="dist-rows"></tbody></table></div>
+        <p class="ledger">配布の記録は避難所の端末に残ります（台帳には書きません）。</p>
+      </section>
+      <section class="section" id="hist-section" aria-labelledby="hist-title" hidden>
+        <div class="section-head"><h2 id="hist-title">受け取りの履歴</h2></div>
+        <ol class="hist-list" id="hist-list"></ol>
+      </section>
+    </section>
+  </main>
+</div>
+
+<!-- 受付：専用の画面。受付中は左のナビを隠す -->
+<section class="reg-page" id="reg" aria-labelledby="reg-title" hidden>
+  <div class="reg-inner">
+  <div class="reg-head"><div><h1 id="reg-title">受付</h1><p class="reg-place" id="reg-place"></p></div><button type="button" class="pill outline quit" id="close-reg"><span class="ms" aria-hidden="true">close</span>受付をやめる</button></div>
+  <div class="reg-body">
+    <ol class="reg-steps" id="reg-steps" aria-label="受付の手順">
+      <li><span class="no num">1</span><span>本人確認</span></li>
+      <li><span class="no num">2</span><span>受け取り方</span></li>
+      <li><span class="no num">3</span><span>確認</span></li>
+    </ol>
+
+    <div data-reg="1">
+      <!-- 本人確認：IDブリッジ（模擬）に照会する。身分証なし（職員が確認）は API にないので選べない形で残す -->
+      <div class="field"><fieldset><legend>本人確認</legend>
+        <div class="choice-grid" id="r-id">
+          <label class="choice"><input type="radio" name="r-id" value="マイナンバーカード" checked><span>マイナンバーカード<small>IDブリッジで照会</small></span></label>
+          <label class="choice"><input type="radio" name="r-id" value="デジタルID"><span>デジタルID<small>IDブリッジで照会</small></span></label>
+          <label class="choice is-off"><input type="radio" name="r-id" value="身分証なし" disabled><span>身分証なし<small>このデモでは扱いません</small></span></label>
+        </div></fieldset>
+      </div>
+      <div class="field"><label for="r-name">名前</label><input type="text" id="r-name" required aria-describedby="r-name-error" placeholder="例：鈴木 ひかり" autocomplete="off"><p class="field-error" id="r-name-error" role="alert" hidden></p></div>
+      <div class="field"><label for="r-birth">生年月日</label>
+        <input type="text" id="r-birth" required inputmode="numeric" maxlength="8" placeholder="例：19900510" autocomplete="off" aria-describedby="r-birth-hint r-birth-error">
+        <p class="note" id="r-birth-hint">数字8桁（年4桁・月2桁・日2桁）</p>
+        <p class="birth-preview" id="r-birth-preview" aria-live="polite" hidden></p>
+        <p class="field-error" id="r-birth-error" role="alert" hidden></p></div>
+      <p class="field-error" id="r-find-error" role="alert" hidden></p>
+    </div>
+
+    <div data-reg="2" hidden>
+      <div class="result" id="r-id-result"></div>
+      <div id="r-id-ledger"></div>
+      <div class="field section-top"><fieldset><legend>受け取り方</legend>
+        <div class="choice-grid two">
+          <label class="choice"><input type="radio" name="r-how" value="phone" checked><span>本人のスマホ<small>QRを読み取る</small></span></label>
+          <label class="choice"><input type="radio" name="r-how" value="card"><span>受付用のカード<small>スマホがない人</small></span></label>
+        </div>
+      </fieldset></div>
+      <div class="scan" id="r-scan">
+        <video id="qr-video" muted playsinline hidden aria-label="受付端末のカメラ映像"></video>
+        <p id="qr-status" role="status"></p>
+        <button class="pill outline small" id="qr-retry" type="button" hidden>カメラを再起動</button>
+        <button class="text-btn" id="qr-demo" type="button">カメラを使わずデモを進める</button>
+        <div class="result" id="r-sig" hidden><span class="ms" aria-hidden="true">check_circle</span><div><b>本人のスマホを確かめました</b><span id="r-sig-text"></span></div></div>
+      </div>
+      <div class="scan" id="r-card" hidden><span class="ms" aria-hidden="true">badge</span><b>受付用のカードを1枚渡してください</b><span class="note">アドレスは受益者アプリのサーバーが作り、鍵を預かります</span></div>
+    </div>
+
+    <div data-reg="3" hidden>
+      <div class="result" id="r-dup-result"></div>
+      <p class="ledger">二重受給の確認は台帳を読むだけで、台帳には書きません。</p>
+      <dl class="kv section-top" id="r-summary"></dl>
+      <div class="result section-top" id="r-done" hidden></div>
+      <div id="r-ledger"></div>
+    </div>
+  </div>
+  <div class="reg-foot"><div class="reg-foot-inner">
+    <button type="button" class="pill outline" id="reg-back"><span class="ms" aria-hidden="true">arrow_back</span>戻る</button>
+    <button type="button" class="pill" id="reg-next">次へ<span class="ms" aria-hidden="true">arrow_forward</span></button>
+  </div>
+  </div>
+  </div>
+</section>
+
+<!-- 二重受給の確認で止まったとき -->
+<dialog class="dialog reg-dialog" id="dup-dialog" role="alertdialog" aria-labelledby="dup-title" aria-describedby="dup-text">
+    <span class="ms dialog-icon" aria-hidden="true">error</span>
+    <h2 id="dup-title">すでに受け付けている人です</h2>
+    <p id="dup-text"></p>
+    <div class="dialog-actions">
+      <button type="button" class="pill outline small" id="dup-fix">入力を直す</button>
+      <button type="button" class="pill small" id="dup-open">記録を開く</button>
+    </div>
+</dialog>
+<dialog class="dialog reg-dialog" id="quit-dialog" aria-labelledby="quit-title">
+  <h2 id="quit-title">入力した内容を破棄しますか？</h2>
+  <div class="dialog-actions">
+    <button type="button" class="pill outline small" id="quit-confirm">破棄して終了</button>
+    <button type="button" class="pill small" id="quit-continue" autofocus>受付を続ける</button>
+  </div>
+</dialog>
+
+<!-- 受け取りの確認：受け取ると集金と交換の Batch を台帳に送り、取り消せない -->
+<dialog class="dialog reg-dialog" id="recv-dialog" aria-labelledby="recv-dialog-title" aria-describedby="recv-dialog-note">
+  <h2 id="recv-dialog-title">受け取りますか？</h2>
+  <dl class="kv recv-kv" id="recv-dialog-items"></dl>
+  <p id="recv-dialog-note">受け取ると、届いた分の代金を在所者の支援金から集めて事業者に払います。あとから取り消せません。</p>
+  <div class="dialog-actions">
+    <button type="button" class="pill outline small" id="recv-cancel">戻って数を直す</button>
+    <button type="button" class="pill small" id="recv-confirm">受け取る</button>
+  </div>
+</dialog>
+
+<p class="toast" id="toast" role="status" hidden></p>
+
+<script src="/vendor/jsqr-1.4.0/jsQR.js"></script>
+<script type="module" src="/src/appbar.js"></script>
+<script type="module" src="/src/shelter.js"></script>
+</body>
+</html>

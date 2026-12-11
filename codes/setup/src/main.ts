@@ -4,13 +4,12 @@
  * 引数（args.ts）→ setup-state.json を読む → Testnet に接続 → 手順0〜9 → world.json のパスと寄付の Batch のハッシュを出す。
  * 途中で失敗したら結果コードの文言とエクスプローラーの URL を出して終了コード 1 で止まる。流し直すと済んだ取引は飛ばす。
  */
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { type Donation, stateDir } from "@bck2026/config";
 import { XrplTxError, connect, errorMessage, explorerUrl } from "@bck2026/xrpl-kit";
-import { Wallet } from "xrpl";
 import { demoAmounts, parseArgs } from "./args.ts";
 import type { SetupContext, Step } from "./context.ts";
+import { loadFaucet } from "./faucet.ts";
 import { KEY } from "./keys.ts";
 import { Progress } from "./progress.ts";
 import { preflight } from "./steps/00-preflight.ts";
@@ -26,14 +25,6 @@ import { writeOutputs } from "./steps/09-write.ts";
 import { donationIds } from "./world-builder.ts";
 
 const STEPS: Step[] = [preflight, createAccounts, setupRlusd, issueMpts, authorizeMpts, issueRoles, delegate, refill, donate, writeOutputs];
-
-/** ローカルフォーセットの鍵。既定は hackathon/.state/local-faucet.json（{ "seed": "..." }） */
-function loadFaucet(): Wallet {
-  const path = process.env.FAUCET_KEY_PATH ?? resolve(import.meta.dirname, "../../../.state/local-faucet.json");
-  const { seed } = JSON.parse(readFileSync(path, "utf8")) as { seed?: string };
-  if (!seed) throw new Error(`ローカルフォーセットの鍵に seed がありません（${path}）`);
-  return Wallet.fromSeed(seed);
-}
 
 function log(step: string, msg: string, hash?: string): void {
   console.log(`[${step}] ${msg}${hash ? ` ${hash} ${explorerUrl(hash)}` : ""}`);

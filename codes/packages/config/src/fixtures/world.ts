@@ -65,9 +65,9 @@ export const worldFixture = {
     },
   },
   shelters: {
-    S01: { name: "避難所A", district: "Z01", damageClass: "small" },
+    S01: { name: "避難所A", district: "Z01", damageClass: "large" },
     S02: { name: "避難所B", district: "Z02", damageClass: "medium" },
-    S03: { name: "避難所C", district: "Z03", damageClass: "large" },
+    S03: { name: "避難所C", district: "Z03", damageClass: "small" },
   },
   suppliers: {
     W01: { name: "W01" },
@@ -103,5 +103,5 @@ export const worldFixture = {
       },
     },
   ],
-  demo: { ownFundsRlusd: 60, refillPerShelterUsd: 6, dailyBenefitUsd: 1, amountScale: 1 },
+  demo: { ownFundsRlusd: 60, refillUsd: { S01: 20, S02: 5, S03: 5 }, dailyBenefitUsd: 1, amountScale: 1 },
 } satisfies World;

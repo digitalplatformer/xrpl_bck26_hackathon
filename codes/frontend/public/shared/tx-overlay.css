@@ -1,0 +1,21 @@
+/* 台帳に取引を送っているあいだの画面（src/txOverlay.js）。色は台帳の記録（demo-bar.css の --ledger-*）と同じ */
+.tx-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:rgba(15,23,42,.55)}
+.tx-overlay[hidden]{display:none}
+.txo-box{inline-size:min(100%,640px);max-block-size:calc(100dvh - 48px);overflow:auto;padding:24px;border-radius:var(--ledger-radius,12px);background:var(--ledger-bg,#11131C);color:var(--ledger-ink,#E1E1EF);font-size:14px;line-height:1.6;box-shadow:0 16px 48px rgba(0,0,0,.35)}
+.txo-head{display:flex;align-items:center;gap:12px;margin:0;font-size:18px;font-weight:700}
+.txo-sub{margin:8px 0 0;color:var(--ledger-muted,#9095AA)}
+.txo-list{display:grid;gap:0;margin:16px 0 0;padding:0;list-style:none}
+.txo-list li{display:grid;grid-template-columns:minmax(9em,auto) 1fr;gap:4px 16px;padding:12px 0;border-top:1px solid var(--ledger-rule,#424656)}
+.txo-list code{font-family:var(--ledger-mono,ui-monospace,monospace);font-weight:700;color:var(--ledger-ink,#E1E1EF)}
+.txo-route{color:var(--ledger-head,#C2C6D9)}
+.txo-what{grid-column:2;color:var(--ledger-ink,#E1E1EF)}
+.txo-done li{grid-template-columns:1fr auto;align-items:center}
+.txo-done .txo-what{grid-column:1}
+.txo-list a{color:var(--ledger-link,#B4C5FF);font-family:var(--ledger-mono,ui-monospace,monospace)}
+.txo-foot{margin:16px 0 0;text-align:right}
+.txo-close{min-height:40px;padding:0 20px;border:1px solid var(--ledger-head,#C2C6D9);border-radius:999px;background:none;color:var(--ledger-ink,#E1E1EF);font:inherit;font-weight:700;cursor:pointer}
+.txo-ok{color:#7BD88F}
+.txo-ng{color:#FF8A8A}
+.txo-spinner{inline-size:20px;block-size:20px;border:3px solid var(--ledger-rule,#424656);border-top-color:var(--ledger-link,#B4C5FF);border-radius:50%;animation:txo-spin .8s linear infinite}
+@keyframes txo-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.txo-spinner{animation-duration:2.4s}}

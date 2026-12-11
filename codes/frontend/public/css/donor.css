@@ -1,0 +1,2 @@
+/* 寄付者の画面の色。市町村は深い赤茶、避難所は紺、寄付者は深い紫で識別する（白地 8.6:1） */
+:root{--primary:#6A3E78;--primary-container:#EFE4F2;--canvas:#F9F6FA}

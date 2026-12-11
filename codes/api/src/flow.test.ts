@@ -179,6 +179,18 @@ describe("④〜⑧ 申告から換金まで", () => {
     expect(decodeMemo(rb.txs[2]!.Memos[0])).toMatchObject({ type: "redeem", fund: "city", lines: [["S03", "Z03", 86, 2, "0.30"]] });
     // 同じ交換は二度換金しない
     expect((await post("/suppliers/W01/redemptions")).status).toBe(400);
+
+    // 発注の EscrowFinish・受け取りの集金のハッシュと、配布の記録が API に残る
+    const citizen = (await (await app.request("/citizens/C01")).json()) as any;
+    expect(citizen.escrows[0].state).toBe("finished");
+    expect(citizen.escrows[0].finishTransaction.hash).toBe(order.body.escrowFinish[0].hash);
+    const dels = (await (await app.request("/shelters/S03/deliveries")).json()) as any[];
+    expect(dels.find((x) => x.id === w01.id).collect).toEqual(recv.body.collect);
+    await post("/shelters/S03/distributions", { orderId: order.body.orderId, citizenId: "C01", given: true });
+    const ov = (await (await app.request("/shelters/S03/overview")).json()) as any;
+    expect(ov.distributions).toMatchObject([{ orderId: order.body.orderId, citizenId: "C01" }]);
+    await post("/shelters/S03/distributions", { orderId: order.body.orderId, citizenId: "C01", given: false });
+    expect(((await (await app.request("/shelters/S03/overview")).json()) as any).distributions).toEqual([]);
   });
 });
 
@@ -198,6 +210,8 @@ describe("③ 配分・キーパー・Clawback", () => {
     expect(r.body.cancelled).toHaveLength(2);
     expect(sent.at(-1)!.signer).toBe(w.keeper!.address);
     expect(sent.at(-1)!.txs[0]).toMatchObject({ TransactionType: "EscrowCancel", Account: w.keeper!.address });
+    const citizen = (await (await app.request("/citizens/C01")).json()) as any;
+    expect(citizen.escrows.map((e: any) => e.cancelTransaction.hash)).toEqual([r.body.transactions[0].hash, r.body.transactions[0].hash]);
   });
 
   it("締め切りの後は避難所に残った分を Clawback し、未配分の基金分を発行用に返す", async () => {

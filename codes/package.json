@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "api:dev": "pnpm --filter @bck2026/api dev",
+    "api:mock": "pnpm --filter @bck2026/api dev:mock",
+    "frontend:dev": "pnpm --filter @bck2026/frontend dev",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   }

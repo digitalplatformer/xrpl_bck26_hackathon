@@ -1,9 +1,10 @@
 import type { DamageClass, ItemCode, ShelterId, SupplierId } from "./world.ts";
 
 export const SHELTERS: Record<ShelterId, { name: string; district: string; damageClass: DamageClass }> = {
-  S01: { name: "避難所A", district: "Z01", damageClass: "small" },
+  // 区分はデザイン（design/dashboard/shelter-demo-data.js）に合わせる：S01（A市立第一小学校）が被害大
+  S01: { name: "避難所A", district: "Z01", damageClass: "large" },
   S02: { name: "避難所B", district: "Z02", damageClass: "medium" },
-  S03: { name: "避難所C", district: "Z03", damageClass: "large" },
+  S03: { name: "避難所C", district: "Z03", damageClass: "small" },
 };
 
 export const SUPPLIERS: Record<SupplierId, { name: string }> = {
@@ -23,8 +24,11 @@ export const DEADLINE_OFFSETS_MIN = { discountEnd: 6, fundRedeemDeadline: 8, t2C
 export const DEMO = {
   /** 自主財源用に入れる RLUSD */
   ownFundsRlusd: 60,
-  /** 給付用1つあたりに補充する市分MPT（USD） */
-  refillPerShelterUsd: 6,
+  /**
+   * 給付用ごとに補充する市分MPT（USD）。デザインの在所者（S01 4人・S02 1人・S03 1人）× 5日。
+   * 合計30は自主財源の RLUSD 60 ÷ 最大の倍率2 の発行上限ちょうど
+   */
+  refillUsd: { S01: 20, S02: 5, S03: 5 } as Record<ShelterId, number>,
   /** 給付の基本量（1人1日、USD） */
   dailyBenefitUsd: 1,
   /** 寄付1件の RLUSD */

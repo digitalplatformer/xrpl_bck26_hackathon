@@ -48,7 +48,7 @@ const extra = {
 it("progress の値から World を組む", async () => {
   const { progress, wallets } = await setupProgress();
   const w = buildWorld(progress, wallets, receptionAt, now, extra);
-  expect(w.shelters.S03.damageClass).toBe("large");
+  expect(w.shelters.S01.damageClass).toBe("large");
   expect(w.deadlines.fundRedeemDeadline).toBe("2026-12-10T06:08:00.000Z");
   expect(w.donations[0]).toEqual({ id: "DN-001", rlusd: 0.2, fundMpt: 0.1, hash: "H1", innerHashes: { rlusd: "H2", fundMpt: "H3" } });
   expect(w.donations.map((d) => d.id)).toEqual(["DN-001", "DN-002"]);
@@ -74,7 +74,7 @@ it("アドレスは wallets から", async () => {
 it("demo は倍率を掛けた額と倍率", async () => {
   const { progress, wallets } = await setupProgress();
   const w = buildWorld(progress, wallets, receptionAt, now, extra);
-  expect(w.demo).toEqual({ ownFundsRlusd: 0.6, refillPerShelterUsd: 0.06, dailyBenefitUsd: 0.01, amountScale: 0.01 });
+  expect(w.demo).toEqual({ ownFundsRlusd: 0.6, refillUsd: { S01: 0.2, S02: 0.05, S03: 0.05 }, dailyBenefitUsd: 0.01, amountScale: 0.01 });
 });
 
 it("足りない鍵があれば例外", async () => {

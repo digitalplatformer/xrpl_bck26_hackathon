@@ -59,17 +59,28 @@ curl localhost:8787/health        # {"status":"ok","database":"ok"}
 | POST | `/suppliers/:wid/redemptions` | ⑧ 事業者 | まだ換金していない交換について、品目の一覧と基金分の使途を照合し、交換の時点の倍率で RLUSD を払う換金の Batch（返却2件と支払い2件。Memo にスコア・倍率・履歴の version）を送る |
 | POST | `/keeper/cancellations` | キーパー | 期限を過ぎた給付エスクローを EscrowCancel で給付用に戻す |
 | GET | `/citizens/:cid` | 市民 | 所在の期限、市分の残高、給付エスクロー、申告 |
+| DELETE | `/shelters/:sid/requests/:cid` | 受益者 | 発注の前に、伝えた申告を取り消す |
+
+画面（`codes/frontend`）用の読み取り。台帳には書かない。
+
+| メソッド | パス | 中身 |
+|---|---|---|
+| GET | `/world` | 画面が使う公開の設定（避難所・事業者・市民のアドレス、値段、倍率、期限、寄付、1日の長さなど） |
+| GET | `/shelters/:sid/overview` | 避難所の残高（基金分の枠・給付用）、在所者（今日伝えられる量・今日の給付エスクロー）、申告、発注、配達 |
+| GET | `/citizens/:cid/view` | 市民の状態と、今日伝えられる量（`available`）・今日の給付エスクロー |
+| GET | `/municipality/overview` | 財源の残高、事業者の残高、避難所ごとの給付、市民、倍率、配分、配達、換金 |
+| GET | `/suppliers/:wid/redemptions` | その事業者の換金 |
 
 ### デモの流れの例
 
 ```sh
 curl -XPOST localhost:8787/id-bridge/verifications -H 'content-type: application/json' -d '{"ppid":"P-001","citizenId":"C01"}'
-curl -XPOST localhost:8787/shelters/S03/receptions   -H 'content-type: application/json' -d '{"citizenId":"C01","days":3}'
+curl -XPOST localhost:8787/shelters/S01/receptions   -H 'content-type: application/json' -d '{"citizenId":"C01","days":3}'
 curl -XPOST localhost:8787/municipality/allocations
-curl -XPOST localhost:8787/shelters/S03/requests     -H 'content-type: application/json' -d '{"citizenId":"C01","items":{"diaper":1,"water":2}}'
-curl -XPOST localhost:8787/shelters/S03/orders                 # 1日目の FinishAfter の後に
-curl localhost:8787/shelters/S03/deliveries
-curl -XPOST localhost:8787/shelters/S03/deliveries/<配達ID>/receive
+curl -XPOST localhost:8787/shelters/S01/requests     -H 'content-type: application/json' -d '{"citizenId":"C01","items":{"diaper":1,"water":2}}'
+curl -XPOST localhost:8787/shelters/S01/orders                 # 1日目の FinishAfter の後に
+curl localhost:8787/shelters/S01/deliveries
+curl -XPOST localhost:8787/shelters/S01/deliveries/<配達ID>/receive
 curl -XPOST localhost:8787/suppliers/W01/redemptions
 curl -XPOST localhost:8787/keeper/cancellations                # 申告しなかった日の給付が期限を過ぎた後に
 ```
@@ -80,6 +91,14 @@ curl -XPOST localhost:8787/keeper/cancellations                # 申告しなか
 - 身分証のない人（`FLOOD26:ID:STAFF`）と在所の延長は作っていない。
 - 値段は事業者の仮の値（水 0.1・食料 0.2・おむつ 0.4 USD × amountScale）。`--amount-scale 0.01` では端数が 0.01 未満になるので、デモは amountScale 1 で流す。
 - 換金の対象の交換、在所者数、給付エスクローの OfferSequence は API のデータベースの記録から読む（交換の時刻は台帳の閉じた時刻）。
+
+## 偽の台帳で動かす（Testnet・setup なし）
+
+```sh
+pnpm --filter @bck2026/api dev:mock    # MOCK_LEDGER=1、DB はメモリ
+```
+
+`src/mock-ledger.ts` が、送った取引を残高（MPT・RLUSD）・Credential・エスクローの記録に当てるだけの台帳の代わりになる（署名も検証もしない）。起動ごとに鍵を作り直し、setup の後の状態（給付用への補充・寄付・基金の受け取り用）から始める。画面の確認用。
 
 ## テスト
 

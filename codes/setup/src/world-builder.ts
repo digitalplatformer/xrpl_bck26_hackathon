@@ -86,7 +86,7 @@ export function buildWorld(progress: Progress, wallets: Record<string, Wallet>, 
     donations: donationIds().map((id) => progress.value<Donation>(KEY.donation(id))),
     demo: {
       ownFundsRlusd: amounts.ownFundsRlusd,
-      refillPerShelterUsd: amounts.refillPerShelterUsd,
+      refillUsd: amounts.refillUsd,
       dailyBenefitUsd: amounts.dailyBenefitUsd,
       amountScale,
     },

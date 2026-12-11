@@ -1,4 +1,4 @@
-import { DEMO } from "@bck2026/config";
+import { DEMO, type ShelterId } from "@bck2026/config";
 import { isWholeCents, roundCents } from "@bck2026/xrpl-kit";
 
 /** 受付の予定時刻の余裕の既定（分） */
@@ -74,14 +74,14 @@ function toCents(name: string, value: number): number {
 /** デモの額に倍率を掛ける。結果はすべて 0.01 単位で表せる正の値でなければ例外 */
 export function demoAmounts(scale: number): {
   ownFundsRlusd: number;
-  refillPerShelterUsd: number;
+  refillUsd: Record<ShelterId, number>;
   donationRlusd: number;
   donationFundMpt: number;
   dailyBenefitUsd: number;
 } {
   return {
     ownFundsRlusd: toCents("自主財源の RLUSD", DEMO.ownFundsRlusd * scale),
-    refillPerShelterUsd: toCents("給付用1つあたりの補充", DEMO.refillPerShelterUsd * scale),
+    refillUsd: Object.fromEntries(Object.entries(DEMO.refillUsd).map(([id, v]) => [id, toCents(`給付用 ${id} の補充`, v * scale)])) as Record<ShelterId, number>,
     donationRlusd: toCents("寄付1件の RLUSD", DEMO.donationRlusd * scale),
     donationFundMpt: toCents("寄付1件の基金分MPT", DEMO.donationFundMpt * scale),
     dailyBenefitUsd: toCents("給付の基本量", DEMO.dailyBenefitUsd * scale),

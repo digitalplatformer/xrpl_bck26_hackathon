@@ -12,10 +12,10 @@ const STEP = "手順7 補充";
  */
 export const refill: Step = async (ctx: SetupContext) => {
   const cityId = ctx.progress.value<string>(KEY.mptCity);
-  const amount = ctx.amounts.refillPerShelterUsd;
   const maxMultiplier = Math.max(...Object.values(MULTIPLIERS));
   for (const id of Object.keys(SHELTERS) as ShelterId[]) {
     const key = `shelters.${id}.benefit`;
+    const amount = ctx.amounts.refillUsd[id];
     const issuer = walletOf(ctx, "issuer");
     const ownFunds = walletOf(ctx, "ownFunds").address;
     const to = walletOf(ctx, key).address;

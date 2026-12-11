@@ -1,0 +1,19 @@
+/* 受益者アプリ（codes/frontend）で足した分だけ。見た目の正は beneficiary.css（design/beneficiary-app/style.css の複製） */
+
+/* 端末の外：この画面の市民（デモ用）。場面のパネルの代わりに小さく置く */
+.who-side{width:260px}
+.who-side .panel{padding:var(--space-16)}
+.who-side .panel h2{font-size:var(--dns-14);line-height:var(--lh-dns)}
+.who-now{margin-top:var(--space-4);font-size:var(--dns-16);font-weight:700}
+.who-list{margin-top:var(--space-12)}
+.who-list button{grid-template-columns:minmax(0,1fr) auto}
+.who-list .state{color:var(--demo-muted);font-size:var(--xs)}
+.who-list button[aria-current="step"] .state{color:var(--demo-selected-ink)}
+
+/* 受付のQR（qrcode-generator で作った図柄。白地は viewBox の外側4セル） */
+.qr path{shape-rendering:crispEdges}
+.title-sub:empty{display:none}
+
+/* 記録：日の見出しに時間帯を添える（デモの1日は2分なので「◯日目」と時刻で示す） */
+.day .meta .num{margin-left:var(--space-8)}
+.day .ledger{margin-top:var(--space-12)}
