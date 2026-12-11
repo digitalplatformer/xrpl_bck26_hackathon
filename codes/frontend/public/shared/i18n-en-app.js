@@ -183,8 +183,11 @@ window.demoI18nDict = Object.assign(window.demoI18nDict || {}, {
   'Memo に元の寄付 DN-{0}': 'Source donation DN-{0} in the Memo',
   '在所者{0}人あたり {1} まで、枠が減った避難所に減った分を基金の受け取り用から送る（初回の配分と補充を兼ねる）。':
     'Up to {1} per resident; shelters whose balance went down are topped up from the fund receiver (covers both the first allocation and refills).',
-  '色を付けた地区は、被害オラクルがスコアを書いている避難所のある地区。ほかの地区はデモではスコアがない。':
-    'Colored districts have a shelter with a damage score from the damage oracle. Other districts have no score in this demo.',
+  '色を付けた地区は、被害オラクルがスコアを書いている避難所のある地区。ほかの地区はデモではスコアがない。被害スコアは毎晩のバッチで決まり、その日の倍率は前の夜のバッチの値（1日目は初期値）。':
+    'Colored districts have a shelter with a damage score from the damage oracle. Other districts have no score in this demo. Damage scores are set by a nightly batch; each day uses the previous night\'s value (day 1 uses the initial value).',
+  'デモ {0}日目（全{1}日）': 'Demo day {0} (of {1})',
+  '次の日へ（夜のバッチ）': 'Next day (nightly batch)',
+  '{0}日目': 'Day {0}',
   'いま換金を待っている交換はありません。': 'No exchanges are waiting for payout.',
   'まだ届いていない配達が {0} 件あります（避難所が受け取ると、交換の Batch が台帳に入り、換金できるようになる）。':
     '{0} deliveries have not arrived yet (once the shelter receives them, the exchange Batch is recorded and they can be paid out).',

@@ -165,10 +165,10 @@ export interface ScoreRow {
   score: number;
 }
 
-/** 小（0〜39.9）、中（40.0〜69.9）、大（70.0〜）。小数1桁に丸めた後の値で判定する（07） */
+/** 小（0〜29.9）、中（30.0〜69.9）、大（70.0〜）。小数1桁に丸めた後の値で判定する（07） */
 export function damageClassOf(score: number): DamageClass {
   const s = Math.round(score * 10) / 10;
-  return s >= 70 ? "large" : s >= 40 ? "medium" : "small";
+  return s >= 70 ? "large" : s >= 30 ? "medium" : "small";
 }
 
 /** その時刻にその地区で有効だったスコア（from がその時刻以前で最も新しい行） */

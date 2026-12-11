@@ -90,7 +90,7 @@ export function scoreAt(districts, district, at) {
   const rows = (districts?.[district] ?? []).filter((r) => Date.parse(r.from) <= Date.parse(at)).sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
   return rows.length ? rows[rows.length - 1].score : undefined;
 }
-/** スコアから被害区分（03：小 0〜39・中 40〜69・大 70以上） */
-export const classOf = (score) => (score >= 70 ? "large" : score >= 40 ? "medium" : "small");
+/** スコアから被害区分（03：小 0〜29・中 30〜69・大 70以上） */
+export const classOf = (score) => (score >= 70 ? "large" : score >= 30 ? "medium" : "small");
 
 export { esc };

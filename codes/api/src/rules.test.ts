@@ -89,7 +89,7 @@ describe("被害スコアと倍率", () => {
   ];
 
   it("区分は小数1桁に丸めてから判定する", () => {
-    expect([damageClassOf(39.94), damageClassOf(39.95), damageClassOf(70)]).toEqual(["small", "medium", "large"]);
+    expect([damageClassOf(29.94), damageClassOf(29.95), damageClassOf(70)]).toEqual(["small", "medium", "large"]);
   });
 
   it("その時刻に有効だったスコアを使う", () => {

@@ -7,8 +7,8 @@ window.shelterDemo = {
   daily: 1.00,                        // 給付の基本量：1人1日 1 USD（08）
   fundRate: 0.5, fundItems: { diaper: true },   // 割引率：おむつの代金の50%を基金分から払う（08）
 
-  // 被害区分と倍率（03・07・08）。小 0〜39 ＝1、中 40〜69 ＝1.5、大 70以上 ＝2。最大の倍率は2で固定
-  levels: [['小', 0, 1], ['中', 40, 1.5], ['大', 70, 2]],
+  // 被害区分と倍率（03・07・08）。小 0〜29 ＝1、中 30〜69 ＝1.5、大 70以上 ＝2。最大の倍率は2で固定
+  levels: [['小', 0, 1], ['中', 30, 1.5], ['大', 70, 2]],
   maxRate: 2,
   levelOf(score) { const l = this.levels.filter(x => score >= x[1]).pop(); return { level: l[0], rate: l[2] }; },
 
