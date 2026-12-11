@@ -23,8 +23,14 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS redemptions (id TEXT PRIMARY KEY, supplier_id TEXT NOT NULL, plan TEXT NOT NULL, hash TEXT NOT NULL, created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS allocations (id TEXT PRIMARY KEY, shelter_id TEXT NOT NULL, amount REAL NOT NULL, donations TEXT NOT NULL,
     hash TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  // 翌日の配達の割り振り（11）。log は需要・条件・割り当て・ACK/NACK の全回分
+  `CREATE TABLE IF NOT EXISTS dispatches (id TEXT PRIMARY KEY, plan_hash TEXT NOT NULL, log TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  // 事業者のエージェントの条件（在庫・回れる数・行けない避難所）。ないときは SETTINGS の既定値
+  `CREATE TABLE IF NOT EXISTS supplier_offers (supplier_id TEXT PRIMARY KEY, stock TEXT NOT NULL, max_stops INTEGER NOT NULL, exclude TEXT NOT NULL)`,
   // 被害スコアの履歴（足すだけ。07）
   `CREATE TABLE IF NOT EXISTS scores (district TEXT NOT NULL, from_at TEXT NOT NULL, score REAL NOT NULL)`,
+  // デモの状態（いま何日目か など）。key は world ごとに分ける
+  `CREATE TABLE IF NOT EXISTS demo_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   // IDブリッジ：PPID ごとに1つのアドレス（07）
   `CREATE TABLE IF NOT EXISTS id_links (ppid TEXT PRIMARY KEY, address TEXT NOT NULL UNIQUE, hash TEXT NOT NULL, created_at TEXT NOT NULL)`,
   // 避難所が在所者に物資を渡した記録（台帳には書かない）
@@ -38,6 +44,9 @@ const COLUMNS = [
   "ALTER TABLE escrows ADD COLUMN cancel_hash TEXT",
   // 届いた分の集金の取引（JSON の配列）
   "ALTER TABLE deliveries ADD COLUMN collect_hashes TEXT",
+  // 割り振り（11）。dispatch_id が空の発注は、まだ事業者に割り振っていない
+  "ALTER TABLE orders ADD COLUMN dispatch_id TEXT",
+  "ALTER TABLE deliveries ADD COLUMN dispatch_id TEXT",
 ];
 
 export async function migrate(db: Database): Promise<void> {

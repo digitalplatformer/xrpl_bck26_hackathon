@@ -9,6 +9,7 @@ import { Wallet, convertStringToHex } from "xrpl";
 import { createApp } from "./app.ts";
 import { type Database, openSqlite } from "./db.ts";
 import type { Ledger } from "./ledger.ts";
+import { SETTINGS } from "./services.ts";
 import { migrate } from "./store.ts";
 
 const KEYS = [
@@ -158,25 +159,27 @@ describe("④〜⑧ 申告から換金まで", () => {
     const finish = sent.at(-1)!;
     expect(finish.txs[0]).toMatchObject({ TransactionType: "EscrowFinish", Account: s03(), Owner: w["shelters.S03.benefit"]!.address });
 
-    // 水2は W01・W02 に1つずつ、おむつ1は W01
+    // 1つの避難所は1つの事業者が届ける（11）。累計が同じなので ID 順で W01
+    expect(order.body.deliveries).toHaveLength(1);
     const w01 = order.body.deliveries.find((x: any) => x.supplierId === "W01");
-    expect(w01.items).toEqual({ water: 1, diaper: 1 });
+    expect(w01.items).toEqual({ water: 2, diaper: 1 });
+    expect(order.body.dispatch.unassigned).toEqual([]);
     const recv = await post(`/shelters/S03/deliveries/${w01.id}/receive`);
-    expect(recv.body.settlement).toMatchObject({ city: 0.3, fund: 0.2 });
+    expect(recv.body.settlement).toMatchObject({ city: 0.4, fund: 0.2 });
     const collect = sent.at(-2)!;
     expect(collect.txs[0]).toMatchObject({ TransactionType: "Payment", Account: c1(), Delegate: s03(), Destination: s03() });
     const ex = sent.at(-1)!;
     expect(ex.signers).toEqual([w["suppliers.W01"]!.address]);
-    expect(ex.txs.map((t) => t.Amount)).toEqual([{ mpt_issuance_id: CITY, value: "30" }, { mpt_issuance_id: FUND, value: "20" }, "1"]);
-    expect(decodeMemo(ex.txs[2]!.Memos[0])).toMatchObject({ type: "delivery", delivery_id: w01.id, shelter_id: "S03", items: [["water", 1], ["diaper", 1]] });
+    expect(ex.txs.map((t) => t.Amount)).toEqual([{ mpt_issuance_id: CITY, value: "40" }, { mpt_issuance_id: FUND, value: "20" }, "1"]);
+    expect(decodeMemo(ex.txs[2]!.Memos[0])).toMatchObject({ type: "delivery", delivery_id: w01.id, shelter_id: "S03", items: [["water", 2], ["diaper", 1]], dispatch_id: order.body.dispatch.id, plan_hash: order.body.dispatch.planHash });
 
     const red = await post("/suppliers/W01/redemptions");
-    expect(red.body.city).toMatchObject({ mpt: 0.3, rlusd: 0.6 });
+    expect(red.body.city).toMatchObject({ mpt: 0.4, rlusd: 0.8 });
     expect(red.body.fund).toMatchObject({ mpt: 0.2, rlusd: 0.4 });
     const rb = sent.at(-1)!;
     expect(rb.signers).toEqual([w.ownFunds!.address, w.fundReceiver!.address]);
-    expect(rb.txs[2]!.Amount.value).toBe("0.60");
-    expect(decodeMemo(rb.txs[2]!.Memos[0])).toMatchObject({ type: "redeem", fund: "city", lines: [["S03", "Z03", 86, 2, "0.30"]] });
+    expect(rb.txs[2]!.Amount.value).toBe("0.80");
+    expect(decodeMemo(rb.txs[2]!.Memos[0])).toMatchObject({ type: "redeem", fund: "city", lines: [["S03", "Z03", 86, 2, "0.40"]] });
     // 同じ交換は二度換金しない
     expect((await post("/suppliers/W01/redemptions")).status).toBe(400);
 
@@ -194,7 +197,36 @@ describe("④〜⑧ 申告から換金まで", () => {
   });
 });
 
+describe("翌日の配達の割り振り（11）", () => {
+  it("DISPATCH_AUTO=0 なら、市町村が割り振るまで配達を作らない", async () => {
+    SETTINGS.dispatchAuto = false;
+    try {
+      await registerC01();
+      state.balances.set(`${CITY}:${c1()}`, 0);
+      state.now = 1015;
+      await post("/shelters/S03/requests", { citizenId: "C01", items: { water: 2 } });
+      const order = await post("/shelters/S03/orders");
+      expect(order.body.deliveries).toEqual([]);
+      const x = await post("/municipality/dispatches");
+      expect(x.body.assignments).toMatchObject([{ orderId: order.body.orderId, shelterId: "S03", supplierId: "W01", items: { water: 2 } }]);
+      expect(x.body.rounds[0].replies).toEqual([{ supplierId: "W01", ack: true }, { supplierId: "W02", ack: true }]);
+      expect(((await (await app.request("/shelters/S03/deliveries")).json()) as any[]).map((d) => d.supplierId)).toEqual(["W01"]);
+      expect((await post("/municipality/dispatches")).status).toBe(400);
+    } finally {
+      SETTINGS.dispatchAuto = true;
+    }
+  });
+});
+
 describe("③ 配分・キーパー・Clawback", () => {
+  it("受付のあとに基金分を自動で配分する", async () => {
+    state.balances.set(`${FUND}:${w.fundReceiver!.address}`, 20);
+    await registerC01();
+    const pay = sent.at(-1)!;
+    expect(pay.signer).toBe(w.fundReceiver!.address);
+    expect(pay.txs[0]).toMatchObject({ TransactionType: "Payment", Destination: s03(), Amount: { mpt_issuance_id: FUND, value: "200" } });
+  });
+
   it("在所者数に比例して基金分を配る（減った分だけ）", async () => {
     await registerC01();
     state.balances.set(`${FUND}:${w.fundReceiver!.address}`, 20);
@@ -227,8 +259,19 @@ describe("被害スコア", () => {
   it("初期値は避難所の地区の区分に合わせ、足すと倍率が変わる", async () => {
     const before = await app.request("/rates");
     expect(((await before.json()) as any[]).map((x) => x.multiplier)).toEqual([1, 1.5, 2]);
-    await post("/scores", { district: "Z02", score: 74.04, from: "2026-12-10T00:00:01Z" });
+    await post("/scores", { district: "Z02", score: 74.04 });
     const after = (await (await app.request("/rates")).json()) as any[];
     expect(after[1]).toMatchObject({ score: 74, damageClass: "large", multiplier: 2 });
+  });
+
+  it("夜のバッチでその日のスコアを公開し、次の日にする（5日目より先には進めない）", async () => {
+    expect(await (await app.request("/demo/day")).json()).toEqual({ day: 1, maxDays: 5 });
+    // 1日目の夜：区分ごとの事前データの1日目（小 14.7・中 0・大 100）
+    const r = await post("/demo/next-day");
+    expect(r.body).toMatchObject({ day: 2, batchOfDay: 1 });
+    const rates = (await (await app.request("/rates")).json()) as any[];
+    expect(rates.map((x) => [x.score, x.multiplier])).toEqual([[14.7, 1], [0, 1], [100, 2]]);
+    for (const day of [3, 4, 5]) expect((await post("/demo/next-day")).body.day).toBe(day);
+    expect((await post("/demo/next-day")).status).toBe(409);
   });
 });

@@ -2,7 +2,7 @@
  * ①〜⑧の処理（spec/overview-flow.html の番号）と、キーパー・Clawback・被害スコア・IDブリッジ。
  * 規則の計算は rules.ts、台帳への送信は ledger.ts。①寄付は setup が行う。
  */
-import { DONATION_MEMO, type ItemCode, type ShelterId, type SupplierId } from "@bck2026/config";
+import { type DamageClass, DONATION_MEMO, type ItemCode, type ShelterId, type SupplierId } from "@bck2026/config";
 import { type Tx, memo, mpt, mptBalance, rlusd, rlusdBalance, roundCents } from "@bck2026/xrpl-kit";
 import { convertStringToHex } from "xrpl";
 import type { Database } from "./db.ts";
@@ -10,6 +10,7 @@ import { type Ledger, credentialsOf, fromRippleTime, innerSequence, txLink } fro
 import {
   type DeliveryPlan,
   type Items,
+  type OrderPlan,
   type OrderRequest,
   type ScoreRow,
   type Settlement,
@@ -21,6 +22,7 @@ import {
   scoreHistory,
   settleDelivery,
 } from "./rules.ts";
+import { type Demand, type Offer, type SupplierAgent, negotiate } from "./dispatch.ts";
 import { nextId, nowIso } from "./store.ts";
 
 /** 4xx で返すエラー */
@@ -43,8 +45,23 @@ export const SETTINGS = {
   fundPerPerson: 2,
   /** 事業者の値段（06。仮の値。amountScale を掛ける） */
   prices: { water: 0.1, food: 0.2, diaper: 0.4 } as Record<ItemCode, number>,
-  /** 被害スコアの初期値（区分ごと。デモの値。07） */
-  initialScores: { small: 22, medium: 47, large: 86 },
+  /** 被害スコアの初期値（区分ごと。1日目の昼間、夜のバッチがまだ一度も流れていないときの値。07） */
+  initialScores: { small: 22, medium: 47, large: 86 } as Record<DamageClass, number>,
+  /**
+   * 夜のバッチで公開する被害スコアの事前データ（避難所の区分ごと。N 番目が N日目の夜に決まる値。07）。
+   * codes/damege-score の推定結果（results/reference_scores.csv）の、日ごとの peak を正規化した値 ×100。
+   * 実際の水害の3日目を1日目とする。大＝sata（2017）、中＝kuma（2020）、小＝hida（2020）。
+   * デモの日は maxDays（5）までなので、使うのは4日目の夜の分まで
+   */
+  scoreByDay: {
+    large: [100, 33.2, 33.2, 14.7, 14.7],
+    medium: [0, 100, 21.7, 33.2, 33.2],
+    small: [14.7, 19.3, 64.2, 21.7, 21.7],
+  } as Record<DamageClass, number[]>,
+  /** 事業者のエージェントの既定の条件（11。デモの値） */
+  supplierOffer: { stock: { water: 500, food: 500, diaper: 200 } as Record<ItemCode, number>, maxStops: 2 },
+  /** 発注のたびに割り振りまで進める。0 なら POST /municipality/dispatches を待つ（11） */
+  dispatchAuto: process.env.DISPATCH_AUTO !== "0",
 };
 
 export const LOC_TYPE = (sid: string) => `FLOOD26:LOC:${sid}`;
@@ -79,11 +96,12 @@ export const prices = (d: Deps) =>
 // ---------- 被害スコア（07。台帳には書かない） ----------
 
 export async function scoreRows(d: Deps): Promise<ScoreRow[]> {
+  const { createdAt } = d.ledger.world;
   let rows = await d.db.query<{ district: string; from_at: string; score: number }>("SELECT district, from_at, score FROM scores");
-  if (!rows.length) {
-    // 初期値：避難所のある地区を、デモの被害区分（小・中・大）に合う値で始める
+  // いまの world（setup）の初期値がまだなければ入れる。前の setup の DB が残っていても、こちらの行のほうが新しいので後から有効になる
+  if (!rows.some((r) => r.from_at === createdAt)) {
     for (const s of Object.values(d.ledger.world.shelters)) {
-      await d.db.query("INSERT INTO scores (district, from_at, score) VALUES (?, ?, ?)", [s.district, d.ledger.world.createdAt, SETTINGS.initialScores[s.damageClass]]);
+      await d.db.query("INSERT INTO scores (district, from_at, score) VALUES (?, ?, ?)", [s.district, createdAt, SETTINGS.initialScores[s.damageClass]]);
     }
     rows = await d.db.query("SELECT district, from_at, score FROM scores");
   }
@@ -102,6 +120,37 @@ export async function addScore(d: Deps, body: { district: string; score: number;
   await scoreRows(d);
   await d.db.query("INSERT INTO scores (district, from_at, score) VALUES (?, ?, ?)", [body.district, body.from ?? nowIso(), Math.round(body.score * 10) / 10]);
   return getScores(d);
+}
+
+// ---------- デモの日（市町村アプリの「N日目」。台帳の時刻とは別に持つ） ----------
+
+const dayKey = (d: Deps) => `day:${d.ledger.world.createdAt}`;
+
+/** いま何日目か（1〜maxDays） */
+export async function getDemoDay(d: Deps) {
+  const [row] = await d.db.query<{ value: string }>("SELECT value FROM demo_state WHERE key = ?", [dayKey(d)]);
+  return { day: Number(row?.value ?? 1), maxDays: SETTINGS.maxDays };
+}
+
+/**
+ * 夜のバッチ：いまの日（N日目）の被害スコアを事前データから決めて公開し、N+1日目にする。
+ * 公開したスコアは、いまの時刻から有効になる（N+1日目の交換の倍率に使われる）
+ */
+export async function runNightBatch(d: Deps) {
+  const { day, maxDays } = await getDemoDay(d);
+  if (day >= maxDays) throw new ApiError(409, `${maxDays}日目より先には進めません`);
+  await scoreRows(d);
+  const from = nowIso();
+  const published = [];
+  for (const s of Object.values(d.ledger.world.shelters)) {
+    const score = SETTINGS.scoreByDay[s.damageClass][day - 1]!;
+    await d.db.query("INSERT INTO scores (district, from_at, score) VALUES (?, ?, ?)", [s.district, from, score]);
+    published.push({ district: s.district, score });
+  }
+  await d.db.query("INSERT INTO demo_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [dayKey(d), String(day + 1)]);
+  // 次の日の分の基金分を、減った避難所に補充する
+  await autoAllocate(d);
+  return { day: day + 1, maxDays, batchOfDay: day, published };
 }
 
 /** 避難所ごとのいまの倍率（事業者が事前に確かめる。03） */
@@ -276,7 +325,7 @@ export async function submitRequest(d: Deps, sid: string, body: { citizenId: str
   }
   // 今日伝えられる量の上限（本人が使える市分。おむつは割引が効く前提。05）
   const { available } = await availableOf(d, body.citizenId, await d.ledger.now());
-  const plan = planOrder([{ citizenId: body.citizenId, items, available }], { prices: prices(d), ...(await discountRule(d, sid)), suppliers: supplierIds(d) });
+  const plan = planOrder([{ citizenId: body.citizenId, items, available }], { prices: prices(d), ...(await discountRule(d, sid)) });
   if (plan.excluded.length) throw new ApiError(400, "今日伝えられる量を超えます");
   await d.db.query("DELETE FROM requests WHERE citizen_id = ? AND state = 'requested'", [body.citizenId]);
   const id = await nextId(d.db, "requests", "Q");
@@ -312,7 +361,7 @@ export async function placeOrder(d: Deps, sid: string) {
     today[r.citizen_id] = a.today;
     orderReqs.push({ citizenId: r.citizen_id, items: json<Items>(r.items), available: a.available });
   }
-  const plan = planOrder(orderReqs, { prices: prices(d), ...(await discountRule(d, sid)), suppliers: supplierIds(d) });
+  const plan = planOrder(orderReqs, { prices: prices(d), ...(await discountRule(d, sid)) });
 
   // 発注に含めた人の、その日の給付エスクローを完了させる（避難所が送る。条件のないエスクローは誰でも完了できる）
   const shelter = d.ledger.wallet(`shelters.${sid}.shelter`);
@@ -329,13 +378,114 @@ export async function placeOrder(d: Deps, sid: string) {
   for (const r of reqs) {
     await d.db.query("UPDATE requests SET state = ? WHERE id = ?", [plan.excluded.includes(r.citizen_id) ? "excluded" : "ordered", r.id]);
   }
-  const deliveries = [];
-  for (const del of plan.deliveries) {
-    const id = `D-${orderId.slice(2)}-${sid}-${del.supplierId}`;
-    await d.db.query("INSERT INTO deliveries (id, order_id, shelter_id, supplier_id, plan, state) VALUES (?, ?, ?, ?, ?, ?)", [id, orderId, sid, del.supplierId, JSON.stringify(del), "ordered"]);
-    deliveries.push({ id, supplierId: del.supplierId, items: Object.fromEntries(del.lines.map((l) => [l.item, l.units.length])) });
+  const dispatch = SETTINGS.dispatchAuto ? await dispatchPending(d) : null;
+  const deliveries = (await listDeliveries(d, { shelterId: sid })).filter((x) => x.orderId === orderId).map((x) => ({ id: x.id, supplierId: x.supplierId, items: x.items }));
+  return {
+    orderId, included: plan.included, excluded: plan.excluded, fundUsed: plan.fundUsed, deliveries, escrowFinish: sent.map((s) => txLink(s.hash)),
+    dispatch: dispatch && { id: dispatch.id, planHash: dispatch.planHash, unassigned: dispatch.unassigned.filter((u) => u.orderId === orderId) },
+  };
+}
+
+// ---------- 翌日の配達の割り振り（11。市町村のエージェントと事業者のエージェントの合意） ----------
+
+async function supplierOfferBase(d: Deps, wid: SupplierId): Promise<Offer> {
+  const [row] = await d.db.query<{ stock: string; max_stops: number; exclude: string }>("SELECT * FROM supplier_offers WHERE supplier_id = ?", [wid]);
+  if (!row) return { supplierId: wid, stock: { ...SETTINGS.supplierOffer.stock }, maxStops: SETTINGS.supplierOffer.maxStops, exclude: [] };
+  return { supplierId: wid, stock: json(row.stock), maxStops: Number(row.max_stops), exclude: json(row.exclude) };
+}
+
+/** 事業者のエージェントの条件を変える（在庫・回れる数・行けない避難所。デモ用） */
+export async function setSupplierOffer(d: Deps, wid: string, body: Partial<Pick<Offer, "stock" | "maxStops" | "exclude">>) {
+  assertSupplier(d, wid);
+  const base = await supplierOfferBase(d, wid);
+  const next = { stock: { ...base.stock, ...body.stock }, maxStops: body.maxStops ?? base.maxStops, exclude: body.exclude ?? base.exclude };
+  await d.db.query("DELETE FROM supplier_offers WHERE supplier_id = ?", [wid]);
+  await d.db.query("INSERT INTO supplier_offers (supplier_id, stock, max_stops, exclude) VALUES (?, ?, ?, ?)", [wid, JSON.stringify(next.stock), next.maxStops, JSON.stringify(next.exclude)]);
+  return { supplierId: wid, ...next };
+}
+
+/**
+ * 事業者のエージェント（規則どおりのプログラム。LLM は使わない）。
+ * 条件：在庫から、引き受けてまだ届けていない分を引いた数。
+ * ACK/NACK：割り当てがいまの在庫と回れる数に収まれば ACK。収まらなければ NACK して、いまの条件を出し直す。
+ */
+async function supplierAgent(d: Deps, wid: SupplierId): Promise<SupplierAgent> {
+  const base = await supplierOfferBase(d, wid);
+  const open = await d.db.query<{ plan: string }>("SELECT plan FROM deliveries WHERE supplier_id = ? AND state = 'ordered'", [wid]);
+  const stock = { ...base.stock };
+  for (const r of open) for (const l of json<DeliveryPlan>(r.plan).lines) stock[l.item] = (stock[l.item] ?? 0) - l.units.length;
+  const offer: Offer = { ...base, stock };
+  return {
+    supplierId: wid,
+    offer: () => offer,
+    review: (mine) => {
+      const used: Partial<Record<ItemCode, number>> = {};
+      for (const a of mine) for (const l of a.lines) used[l.item] = (used[l.item] ?? 0) + l.units.length;
+      const over = Object.entries(used).filter(([item, q]) => q! > (offer.stock[item as ItemCode] ?? 0));
+      if (over.length) return { ack: false, reason: `在庫が足りない：${over.map(([i, q]) => `${i} ${q}/${offer.stock[i as ItemCode] ?? 0}`).join("、")}`, offer };
+      if (new Set(mine.map((a) => a.shelterId)).size > offer.maxStops) return { ack: false, reason: "回れる数を超える", offer };
+      return { ack: true };
+    },
+  };
+}
+
+/** まだ割り振っていない発注をまとめて、市町村のエージェントが割り振る */
+export async function dispatchPending(d: Deps) {
+  const orders = await d.db.query<{ id: string; shelter_id: ShelterId; plan: string }>("SELECT id, shelter_id, plan FROM orders WHERE dispatch_id IS NULL ORDER BY created_at");
+  if (!orders.length) throw new ApiError(400, "割り振っていない発注がありません");
+  const rates = await getRates(d);
+  // 需要：避難所ごとの品目×数量と、いまの倍率（市町村のエージェントが出す）
+  const demands: Demand[] = orders
+    .map((o) => ({ orderId: o.id, shelterId: o.shelter_id, multiplier: rates.find((r) => r.shelterId === o.shelter_id)!.multiplier, lines: json<OrderPlan>(o.plan).lines ?? [] }))
+    .filter((x) => x.lines.length);
+  const agents = await Promise.all(supplierIds(d).map((wid) => supplierAgent(d, wid)));
+  // 換金見込み額の累計：これまでの割り振りの合計
+  const cumulative: Partial<Record<SupplierId, number>> = {};
+  for (const r of await d.db.query<{ log: string }>("SELECT log FROM dispatches")) {
+    for (const a of json<{ assignments: { supplierId: SupplierId; expected: number }[] }>(r.log).assignments) cumulative[a.supplierId] = roundCents((cumulative[a.supplierId] ?? 0) + a.expected);
   }
-  return { orderId, included: plan.included, excluded: plan.excluded, fundUsed: plan.fundUsed, deliveries, escrowFinish: sent.map((s) => txLink(s.hash)) };
+  const result = negotiate(demands, agents, cumulative, prices(d));
+
+  const id = await nextId(d.db, "dispatches", "X");
+  const log = { demands: demands.map((x) => ({ orderId: x.orderId, shelterId: x.shelterId, multiplier: x.multiplier, items: Object.fromEntries(x.lines.map((l) => [l.item, l.units.length])) })), cumulativeBefore: cumulative, ...result };
+  await d.db.query("INSERT INTO dispatches (id, plan_hash, log, created_at) VALUES (?, ?, ?, ?)", [id, result.planHash, JSON.stringify(log), nowIso()]);
+  for (const o of orders) {
+    const mine = result.assignments.filter((a) => a.orderId === o.id);
+    for (const a of mine) {
+      const del: DeliveryPlan = { supplierId: a.supplierId, lines: a.lines };
+      await d.db.query("INSERT INTO deliveries (id, order_id, shelter_id, supplier_id, plan, state, dispatch_id) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+        `D-${o.id.slice(2)}-${o.shelter_id}-${a.supplierId}`, o.id, o.shelter_id, a.supplierId, JSON.stringify(del), "ordered", id,
+      ]);
+    }
+    // 画面（shelter.js）は発注の plan.deliveries を読むので、割り振りの結果を書き戻す
+    const plan = json<OrderPlan>(o.plan);
+    plan.deliveries = mine.map((a) => ({ supplierId: a.supplierId, lines: a.lines }));
+    await d.db.query("UPDATE orders SET plan = ?, dispatch_id = ? WHERE id = ?", [JSON.stringify(plan), id, o.id]);
+  }
+  return { id, ...summarizeDispatch(log) };
+}
+
+type DispatchLog = { demands: unknown[]; cumulativeBefore: unknown } & ReturnType<typeof negotiate>;
+function summarizeDispatch(log: DispatchLog) {
+  const items = (lines: { item: string; units: unknown[] }[]) => Object.fromEntries(lines.map((l) => [l.item, l.units.length]));
+  return {
+    planHash: log.planHash,
+    demands: log.demands,
+    cumulativeBefore: log.cumulativeBefore,
+    rounds: log.rounds.map((r) => ({
+      offers: r.offers,
+      assignments: r.allocation.assignments.map((a) => ({ orderId: a.orderId, shelterId: a.shelterId, supplierId: a.supplierId, items: items(a.lines), expected: a.expected, reason: a.reason })),
+      unassigned: r.allocation.unassigned,
+      replies: r.replies,
+    })),
+    assignments: log.assignments.map((a) => ({ orderId: a.orderId, shelterId: a.shelterId, supplierId: a.supplierId, items: items(a.lines), expected: a.expected, reason: a.reason })),
+    unassigned: log.unassigned,
+  };
+}
+
+export async function listDispatches(d: Deps) {
+  const rows = await d.db.query<{ id: string; log: string; created_at: string }>("SELECT * FROM dispatches ORDER BY id");
+  return rows.map((r) => ({ id: r.id, createdAt: r.created_at, ...summarizeDispatch(json<DispatchLog>(r.log)) }));
 }
 
 export async function listDeliveries(d: Deps, where: { shelterId?: string; supplierId?: string }) {
@@ -369,7 +519,7 @@ export async function listDeliveries(d: Deps, where: { shelterId?: string; suppl
 
 export async function receiveDelivery(d: Deps, sid: string, did: string, body: { received?: Items }) {
   assertShelter(d, sid);
-  const [row] = await d.db.query<{ plan: string; state: string; supplier_id: SupplierId }>("SELECT plan, state, supplier_id FROM deliveries WHERE id = ? AND shelter_id = ?", [did, sid]);
+  const [row] = await d.db.query<{ plan: string; state: string; supplier_id: SupplierId; dispatch_id: string | null }>("SELECT plan, state, supplier_id, dispatch_id FROM deliveries WHERE id = ? AND shelter_id = ?", [did, sid]);
   if (!row) throw new ApiError(404, `配達 ${did} はありません`);
   if (row.state !== "ordered") throw new ApiError(409, "この配達は受け取り済みです");
   const s = settleDelivery(json<DeliveryPlan>(row.plan), prices(d), body.received);
@@ -404,7 +554,7 @@ export async function receiveDelivery(d: Deps, sid: string, did: string, body: {
     // 納品の記録：事業者→避難所の 1 drop の XRP（Memo に配達の ID、避難所の ID、品目と数量）
     inners.push({
       TransactionType: "Payment", Account: supplier.address, Destination: shelter.address, Amount: "1",
-      Memos: [memo({ type: "delivery", delivery_id: did, shelter_id: sid, items: Object.entries(s.received).filter(([, q]) => q).map(([item, q]) => [item, q]) })],
+      Memos: [memo({ type: "delivery", delivery_id: did, shelter_id: sid, items: Object.entries(s.received).filter(([, q]) => q).map(([item, q]) => [item, q]), ...(await dispatchRef(d, row.dispatch_id)) })],
     });
     const r = await d.ledger.batch(shelter, inners, [supplier], "交換");
     const closedAt = (await d.ledger.closedAt(r.ledgerIndex!)).toISOString();
@@ -414,6 +564,13 @@ export async function receiveDelivery(d: Deps, sid: string, did: string, body: {
     JSON.stringify(s), exchange.hash ?? null, exchange.closedAt ?? null, JSON.stringify(collected.map((c) => c.hash)), did,
   ]);
   return { deliveryId: did, settlement: s, collect: collected.map((c) => txLink(c.hash)), exchange: txLink(exchange.hash), closedAt: exchange.closedAt ?? null };
+}
+
+/** 交換の Memo に入れる割り振りの ID とハッシュ（合意した割り当てどおりに届けたかを後から確かめる。11） */
+async function dispatchRef(d: Deps, id: string | null) {
+  if (!id) return {};
+  const [r] = await d.db.query<{ plan_hash: string }>("SELECT plan_hash FROM dispatches WHERE id = ?", [id]);
+  return r ? { dispatch_id: id, plan_hash: r.plan_hash } : {};
 }
 
 // ---------- ③ 基金分の配分（03） ----------
@@ -459,6 +616,20 @@ export async function allocateFund(d: Deps) {
     results.push({ shelterId: sid, residents, balance, amount, donations, transaction: txLink(r.hash) });
   }
   return { allocations: results, reserveLeft: reserve };
+}
+
+/**
+ * 基金分の自動配分。受付のあとと、毎晩のバッチのあとに流す（市町村の画面からは操作しない）。
+ * 配分に失敗しても、元の操作（受付・夜のバッチ）は失敗にしない
+ */
+export async function autoAllocate(d: Deps) {
+  try {
+    const r = await allocateFund(d);
+    const sent = r.allocations.filter((a) => a.amount > 0);
+    if (sent.length) console.log(`基金分を自動で配分しました：${sent.map((a) => `${a.shelterId} ${a.amount}`).join("、")}`);
+  } catch (e) {
+    console.error("基金分の自動配分に失敗しました", e);
+  }
 }
 
 // ---------- ⑧ 換金（03・06） ----------

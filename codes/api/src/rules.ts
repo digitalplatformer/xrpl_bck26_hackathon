@@ -1,7 +1,7 @@
 /**
  * 規則（台帳に触れない純粋な計算）。LLM は使わない。
  * - 給付エスクローの日程（03「給付エスクローの期限と完了」）
- * - 19:00 の発注：割引、払える人の判定、事業者への割り振り（04）
+ * - 19:00 の発注：割引、払える人の判定（04）。事業者への割り振りは dispatch.ts（11）
  * - 受け取り：届かなかった分の割り当て（04）
  * - 被害スコアから倍率、換金額と換金の Memo（03・07）
  */
@@ -44,9 +44,14 @@ export interface Unit {
   fund: number;
 }
 
+export interface Line {
+  item: ItemCode;
+  units: Unit[];
+}
+
 export interface DeliveryPlan {
   supplierId: SupplierId;
-  lines: { item: ItemCode; units: Unit[] }[];
+  lines: Line[];
 }
 
 export interface OrderPlan {
@@ -54,6 +59,9 @@ export interface OrderPlan {
   included: { citizenId: string; own: number; fund: number }[];
   /** 市分が足りず含めなかった人 */
   excluded: string[];
+  /** 品目ごとの1個ずつ（受付順）。事業者への割り振りの前 */
+  lines: Line[];
+  /** 事業者ごとの配達。割り振り（11）の後に入る */
   deliveries: DeliveryPlan[];
   /** 使った基金分の枠 */
   fundUsed: number;
@@ -65,14 +73,13 @@ export interface OrderRule {
   discount: { item: ItemCode; rate: number } | null;
   /** 避難所の基金分の枠の残り */
   fundLeft: number;
-  suppliers: SupplierId[];
 }
 
 const ITEM_ORDER: ItemCode[] = ["water", "food", "diaper"];
 
 /**
  * 申告を受付順に見て、割引（品目に付く。枠の分まで）を当て、本人の市分で払える人だけを含める。
- * 品目ごとの個数を事業者で等分し、端数は交互に回す（04「事業者への割り振り」）。
+ * 事業者への割り振りはここではしない（市町村のエージェントが決める。11・dispatch.ts）。
  */
 export function planOrder(requests: OrderRequest[], rule: OrderRule): OrderPlan {
   let fundLeft = rule.fundLeft;
@@ -105,22 +112,8 @@ export function planOrder(requests: OrderRequest[], rule: OrderRule): OrderPlan 
     included.push({ citizenId: r.citizenId, own, fund });
     for (const [item, list] of Object.entries(mine)) (units[item] ??= []).push(...list);
   }
-  const deliveries: DeliveryPlan[] = rule.suppliers.map((supplierId) => ({ supplierId, lines: [] }));
-  let turn = 0;
-  for (const item of ITEM_ORDER) {
-    const list = units[item] ?? [];
-    if (!list.length) continue;
-    const n = rule.suppliers.length;
-    const split = rule.suppliers.map(() => Math.floor(list.length / n));
-    for (let k = 0; k < list.length % n; k++) split[turn++ % n]!++;
-    let at = 0;
-    split.forEach((qty, v) => {
-      if (!qty) return;
-      deliveries[v]!.lines.push({ item, units: list.slice(at, at + qty) });
-      at += qty;
-    });
-  }
-  return { included, excluded, deliveries: deliveries.filter((d) => d.lines.length), fundUsed: roundCents(rule.fundLeft - fundLeft) };
+  const lines = ITEM_ORDER.filter((item) => units[item]?.length).map((item) => ({ item, units: units[item]! }));
+  return { included, excluded, lines, deliveries: [], fundUsed: roundCents(rule.fundLeft - fundLeft) };
 }
 
 // ---------- 受け取り ----------
@@ -172,10 +165,10 @@ export interface ScoreRow {
   score: number;
 }
 
-/** 小（0〜39.9）、中（40.0〜69.9）、大（70.0〜）。小数1桁に丸めた後の値で判定する（07） */
+/** 小（0〜29.9）、中（30.0〜69.9）、大（70.0〜）。小数1桁に丸めた後の値で判定する（07） */
 export function damageClassOf(score: number): DamageClass {
   const s = Math.round(score * 10) / 10;
-  return s >= 70 ? "large" : s >= 40 ? "medium" : "small";
+  return s >= 70 ? "large" : s >= 30 ? "medium" : "small";
 }
 
 /** その時刻にその地区で有効だったスコア（from がその時刻以前で最も新しい行） */

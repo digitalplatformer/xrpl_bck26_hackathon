@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { damageClassOf, escrowSchedule, planOrder, planRedeem, scoreAt, scoreHistory, settleDelivery } from "./rules.ts";
 
 const prices = { water: 0.1, food: 0.2, diaper: 0.4 };
-const rule = { prices, discount: { item: "diaper" as const, rate: 0.5 }, fundLeft: 1, suppliers: ["W01", "W02"] as ("W01" | "W02")[] };
+const rule = { prices, discount: { item: "diaper" as const, rate: 0.5 }, fundLeft: 1 };
 
 describe("escrowSchedule", () => {
   it("日ごとに、その日の開始から終わり＋猶予までのエスクローを作る", () => {
@@ -43,17 +43,19 @@ describe("planOrder", () => {
     expect(p.included[0]).toEqual({ citizenId: "C01", own: 0.4, fund: 0 });
   });
 
-  it("品目ごとに事業者で等分し、端数は交互に回す", () => {
+  it("品目ごとに受付順の1個ずつに並べる（割り振りはしない）", () => {
     const p = planOrder(
       [
         { citizenId: "C01", items: { water: 3 }, available: 1 },
-        { citizenId: "C02", items: { food: 1 }, available: 1 },
+        { citizenId: "C02", items: { food: 1, water: 1 }, available: 1 },
       ],
       rule,
     );
-    const count = (s: string, item: string) => p.deliveries.find((d) => d.supplierId === s)?.lines.find((l) => l.item === item)?.units.length ?? 0;
-    expect([count("W01", "water"), count("W02", "water")]).toEqual([2, 1]);
-    expect([count("W01", "food"), count("W02", "food")]).toEqual([0, 1]);
+    expect(p.lines.map((l) => [l.item, l.units.map((u) => u.citizenId)])).toEqual([
+      ["water", ["C01", "C01", "C01", "C02"]],
+      ["food", ["C02"]],
+    ]);
+    expect(p.deliveries).toEqual([]);
   });
 });
 
@@ -87,7 +89,7 @@ describe("被害スコアと倍率", () => {
   ];
 
   it("区分は小数1桁に丸めてから判定する", () => {
-    expect([damageClassOf(39.94), damageClassOf(39.95), damageClassOf(70)]).toEqual(["small", "medium", "large"]);
+    expect([damageClassOf(29.94), damageClassOf(29.95), damageClassOf(70)]).toEqual(["small", "medium", "large"]);
   });
 
   it("その時刻に有効だったスコアを使う", () => {

@@ -12,3 +12,5 @@
 @media (min-width:761px){#content .section-body > .facts.facts-3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* 寄付者：上の数字のカードと、基金の行き先（trace）の間をあける */
 #content > .summary + .trace{margin-block-start:calc(var(--section-gap,64px) * 1.5)}
+/* 市町村：デモの日（N日目）と「次の日へ」。左の欄の時刻の下に置く */
+.side .demo-day{margin-block-start:var(--space-16);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-8) var(--space-12)}
