@@ -31,6 +31,17 @@ pnpm frontend:dev                                        # 画面
 
 setup が `codes/.state/` に `world.json` と鍵を書き出す。setup 1回で RLUSD を 140 使う（自主財源 100・寄付 40）。やり直すときは、`pnpm --filter @bck2026/setup reclaim` で配った RLUSD をローカルフォーセットに戻してから `codes/.state/` を消す。
 
+### Docker でまとめて起動する
+
+API と画面を Docker で立ち上げる（Node.js と pnpm は要らない）。`codes/.state/world.json`・`keys.json`（setup が書く）と `.state/local-faucet.json` が先に要る。
+
+```sh
+./setup.sh             # ビルドして API（:8787）と画面（:5173）を起動
+docker compose down    # 止める
+```
+
+`codes/.state`・`.state`・`codes/api/data`（SQLite）はホストと共有するので、ローカルで動かすときと同じ状態を使う。接続先などは `XRPL_WSS`・`DAY_SECONDS` を環境変数で渡せる。
+
 ### 画面
 
 | URL | 画面 |

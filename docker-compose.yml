@@ -1,0 +1,40 @@
+# Testnet で API と画面を立ち上げる：./setup.sh（または docker compose up --build -d）
+# 前提：codes/.state/world.json・keys.json（setup が書く）と .state/local-faucet.json があること
+x-app: &app
+  build: ./codes
+  image: bck2026-app
+  init: true
+
+services:
+  api:
+    <<: *app
+    working_dir: /app/api
+    command: ["pnpm", "start"]
+    environment:
+      XRPL_WSS: ${XRPL_WSS:-wss://s.altnet.rippletest.net:51233}
+      FAUCET_KEY_PATH: /faucet/local-faucet.json
+      DATABASE_PATH: data/api.sqlite3
+      DAY_SECONDS: ${DAY_SECONDS:-120}
+    volumes:
+      # setup が書いた world.json・keys.json（ホストの codes/.state と共有）
+      - ./codes/.state:/app/.state
+      # ローカルフォーセットの鍵（受付でその場で作るアカウントに XRP を送る）
+      - ./.state:/faucet:ro
+      # API の SQLite（ホストの codes/api/data と共有）
+      - ./codes/api/data:/app/api/data
+    ports: ["8787:8787"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      retries: 20
+
+  frontend:
+    <<: *app
+    working_dir: /app/frontend
+    command: ["pnpm", "dev", "--host", "0.0.0.0"]
+    environment:
+      API_URL: http://api:8787
+    ports: ["5173:5173"]
+    depends_on:
+      api:
+        condition: service_healthy
