@@ -16,15 +16,18 @@ pnpm api:mock        # 偽の台帳で API を起動（http://localhost:8787）
 pnpm frontend:dev    # 画面（http://localhost:5173）
 ```
 
-偽の台帳は、起動するたびに空の状態から始まる。
+偽の台帳は、起動するたびに空の状態から始まる。起動時に、在所者（S01 の C02・C03・C04）を先に受け付けておく。
 
 ### Testnet で動かす
 
 ```sh
 pnpm --filter @bck2026/setup start -- --amount-scale 1   # 台帳の準備（初回だけ）
 pnpm api:dev                                             # API
+pnpm api:seed                                            # 在所者を先に受け付け、期限切れの給付を作る（デモの直前に。API と別のターミナルで）
 pnpm frontend:dev                                        # 画面
 ```
+
+`api:seed` は、S01 に C02・C03 を受け付けておく（IDブリッジの本人確認と②受付。`api/src/seed.ts`）。C04 は給付を 1日 15秒 × 2日で受け付け、期限が過ぎるまで待つ（1分ほど）。デモでは市町村の「期限切れの給付を戻す」が最初から押せる。デモでは C01 を画面から受け付ける。給付エスクローは受付の時刻から数え、5日分（`DAY_SECONDS` 120 なら10分）で切れるので、デモの直前に流す。流し直すと、所在が有効な人は飛ばす。
 
 setup が `codes/.state/` に `world.json` と鍵を書き出す。setup 1回で RLUSD を 100 使う。やり直すときは、`pnpm --filter @bck2026/setup reclaim` で配った RLUSD をローカルフォーセットに戻してから `codes/.state/` を消す。
 
@@ -46,4 +49,4 @@ setup が `codes/.state/` に `world.json` と鍵を書き出す。setup 1回で
 4. 避難所で受け取る
 5. 事業者で換金する
 
-詳しくは `codes/api/README.md`・`codes/frontend/README.md`・`codes/setup/README.md` を見る。
+デモの画面ごとの操作と時間の決まりは `DEMO.md`。詳しくは `codes/api/README.md`・`codes/frontend/README.md`・`codes/setup/README.md` を見る。

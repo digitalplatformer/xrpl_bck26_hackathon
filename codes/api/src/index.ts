@@ -3,6 +3,7 @@ import { createApp } from "./app.ts";
 import { openSqlite } from "./db.ts";
 import { openLedger } from "./ledger.ts";
 import { openMockLedger } from "./mock-ledger.ts";
+import { seed } from "./seed.ts";
 import { migrate } from "./store.ts";
 import { loadWorld } from "./world.ts";
 
@@ -17,7 +18,10 @@ console.log(worldMessage);
 
 const db = openSqlite(databasePath);
 await migrate(db);
-const app = createApp(db, mock ? openMockLedger() : world ? openLedger(world) : undefined);
+const ledger = mock ? openMockLedger() : world ? openLedger(world) : undefined;
+// 偽の台帳は起動ごとに空なので、Testnet の seed（pnpm api:seed）と同じ在所者を先に受け付けておく
+if (mock && ledger) await seed(db, ledger);
+const app = createApp(db, ledger);
 
 const server = serve({ fetch: app.fetch, port }, (info) => {
   console.log(`api: http://localhost:${info.port}（DB: ${databasePath}）`);

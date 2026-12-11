@@ -133,7 +133,13 @@ export async function verifyIdentity(d: Deps, body: { ppid: string; citizenId: s
 
 // ---------- ② 受付（04） ----------
 
-export async function receive(d: Deps, sid: string, body: { citizenId: string; days?: number }) {
+/** 給付エスクローの1日の長さと猶予を変える（seed が、デモの前に期限切れの給付を作るときだけ使う） */
+export interface ReceiveTiming {
+  daySeconds: number;
+  graceSeconds: number;
+}
+
+export async function receive(d: Deps, sid: string, body: { citizenId: string; days?: number }, timing: ReceiveTiming = SETTINGS) {
   assertShelter(d, sid);
   const started = Date.now();
   const { world } = d.ledger;
@@ -176,8 +182,8 @@ export async function receive(d: Deps, sid: string, body: { citizenId: string; d
 
   // ② 所在 Credential と給付エスクロー
   const start = now + 10;
-  const schedule = escrowSchedule(start, days, SETTINGS.daySeconds, SETTINGS.graceSeconds);
-  const locExpiration = start + days * SETTINGS.daySeconds;
+  const schedule = escrowSchedule(start, days, timing.daySeconds, timing.graceSeconds);
+  const locExpiration = start + days * timing.daySeconds;
   const daily = world.demo.dailyBenefitUsd;
   const inners: Tx[] = [
     { TransactionType: "CredentialCreate", Account: issuer, Delegate: reception.address, Subject: citizen.address, CredentialType: hex(LOC_TYPE(sid)), Expiration: locExpiration },

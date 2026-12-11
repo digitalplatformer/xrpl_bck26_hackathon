@@ -71,6 +71,14 @@ curl localhost:8787/health        # {"status":"ok","database":"ok"}
 | GET | `/municipality/overview` | 財源の残高、事業者の残高、避難所ごとの給付、市民、倍率、配分、配達、換金 |
 | GET | `/suppliers/:wid/redemptions` | その事業者の換金 |
 
+### 在所者を先に受け付ける（seed）
+
+```sh
+pnpm --filter @bck2026/api seed    # S01 に C02・C03・C04 を受け付ける（api/src/seed.ts）
+```
+
+IDブリッジの本人確認（`verifyIdentity`）と②受付（`receive`）を、API と同じ `DATABASE_PATH` に向けて流す。受付の記録（給付エスクロー）は API のデータベースに入るので、setup ではなくここで流す。給付エスクローは受付の時刻から数えるので、デモの直前に流す。C04 だけは 1日 15秒・猶予 5秒 × 2日で受け付け、給付エスクローが台帳の時刻で期限を過ぎるまで待ってから終わる（1分ほど）。デモの開始時に、キーパーの「期限切れの給付を戻す」で戻せるものを用意しておくため。偽の台帳（`dev:mock`）では起動時に流す。
+
 ### デモの流れの例
 
 ```sh
