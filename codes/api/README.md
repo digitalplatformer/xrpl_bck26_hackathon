@@ -34,6 +34,7 @@ curl localhost:8787/health        # {"status":"ok","database":"ok"}
 |---|---|---|
 | `DAY_SECONDS` | `120` | デモの「1日」の長さ（秒）。給付エスクローの日ごとの区切り |
 | `GRACE_SECONDS` | `30` | 給付エスクローの猶予（その日の終わりから失効までの秒） |
+| `DISPATCH_AUTO` | `1` | `0` なら発注で配達を作らず、`POST /municipality/dispatches` でまとめて割り振る（spec 11） |
 | `XRPL_WSS` | Testnet | 接続先（`@bck2026/xrpl-kit`） |
 
 ## エンドポイント
@@ -50,10 +51,13 @@ curl localhost:8787/health        # {"status":"ok","database":"ok"}
 | POST | `/shelters/:sid/receptions` | ② 避難所 | `{citizenId, days?}`（days は1〜5、既定5）。本人確認があり有効な所在がないことを台帳で確かめ（なければ 400・409）、委任と受付①（保有の準備）、受付②（所在 Credential と給付エスクロー）を受付端末が送る。`elapsedMs` は受付にかかった時間 |
 | POST | `/shelters/:sid/requests` | ④ 受益者・代表者 | `{citizenId, items: {water, food, diaper}, staffId?}`。今日伝えられる量（手元の市分＋今日の給付、おむつは割引込み）を超えると 400。台帳には書かない |
 | GET | `/shelters/:sid/requests` | 避難所 | 申告の一覧 |
-| POST | `/shelters/:sid/orders` | ⑥ 避難所 | 19:00 の発注。割引（おむつの50％、枠の分まで）を当て、払える人だけを含め、その人の今日の給付エスクローを EscrowFinish で完了させる。品目ごとに事業者で等分する |
+| POST | `/shelters/:sid/orders` | ⑥ 避難所 | 19:00 の発注。割引（おむつの50％、枠の分まで）を当て、払える人だけを含め、その人の今日の給付エスクローを EscrowFinish で完了させる。事業者への割り振り（11）まで進める（`DISPATCH_AUTO=0` なら配達は作らない） |
 | GET | `/shelters/:sid/deliveries` | 避難所 | 配達の一覧 |
 | POST | `/shelters/:sid/deliveries/:did/receive` | ⑤⑦ 避難所 | `{received?: {品目: 届いた数}}`（省くと全部届いた）。届いた分の割引後の額を市民→避難所の Payment（委任）で集め、交換の Batch（市分・基金分の支払いと、事業者の 1 drop の納品の記録。両者が署名）を送る |
 | POST | `/municipality/allocations` | ③ 市町村 | 基金分の配分。在所者1人あたり 2（amountScale を掛ける）まで、減った分を基金の受け取り用から避難所へ。Memo に配分の ID と元の寄付 |
+| POST | `/municipality/dispatches` | 市町村 | まだ割り振っていない発注を、市町村と事業者のエージェントの合意で事業者に割り振り、配達を作る（spec 11）。応答は需要・条件・各回の割り当てと ACK/NACK・`planHash` |
+| GET | `/municipality/dispatches` | 市町村 | 割り振りの記録 |
+| PUT | `/suppliers/:wid/offer` | 事業者 | 事業者のエージェントの条件 `{stock?, maxStops?, exclude?}`（既定：在庫 水500・食料500・おむつ200、回れる数2） |
 | POST | `/municipality/clawbacks` | 市町村 | 換金の締め切りの後、避難所に残った基金分・市分を Clawback し、未配分の基金分を発行用に返す。`?force=1` で締め切りの前でも送る（デモ用） |
 | GET | `/suppliers/:wid/deliveries` | 事業者 | その事業者の配達と換金の状態 |
 | POST | `/suppliers/:wid/redemptions` | ⑧ 事業者 | まだ換金していない交換について、品目の一覧と基金分の使途を照合し、交換の時点の倍率で RLUSD を払う換金の Batch（返却2件と支払い2件。Memo にスコア・倍率・履歴の version）を送る |

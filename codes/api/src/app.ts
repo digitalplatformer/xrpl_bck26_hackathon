@@ -57,12 +57,17 @@ export function createApp(db: Database, ledger?: Ledger) {
 
   // ③ 市町村：基金分の配分（在所者数に比例。減った分の補充を兼ねる）
   app.post("/municipality/allocations", async (c) => c.json(await svc.allocateFund(deps())));
+  // 市町村：翌日の配達の割り振り（市町村と事業者のエージェントの合意。11）
+  app.post("/municipality/dispatches", async (c) => c.json(await svc.dispatchPending(deps())));
+  app.get("/municipality/dispatches", async (c) => c.json(await svc.listDispatches(deps())));
   // 市町村：換金の締め切りの後の Clawback（?force=1 で締め切りの前でも送る。デモ用）
   app.post("/municipality/clawbacks", async (c) => c.json(await svc.clawback(deps(), c.req.query("force") === "1")));
 
   // ⑧ 事業者の換金
   app.get("/suppliers/:wid/deliveries", async (c) => c.json(await svc.listDeliveries(deps(), { supplierId: c.req.param("wid") })));
   app.post("/suppliers/:wid/redemptions", async (c) => c.json(await svc.redeem(deps(), c.req.param("wid"))));
+  // 事業者のエージェントの条件（在庫・回れる数・行けない避難所。11）
+  app.put("/suppliers/:wid/offer", async (c) => c.json(await svc.setSupplierOffer(deps(), c.req.param("wid"), await c.req.json())));
 
   // キーパー：期限切れの給付エスクローの EscrowCancel
   app.post("/keeper/cancellations", async (c) => c.json(await svc.cancelExpired(deps())));
