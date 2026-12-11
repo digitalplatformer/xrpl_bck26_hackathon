@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money flow</title>
+<style>
+  :root {
+    --bg: #f4f1ec;
+    --ink: #1d1d1f;
+    --sub: #4a4642;
+    --muted: #8a8580;
+    --mpt: #c8382f;
+    --usd: #2f5fa8;
+  }
+  html, body { margin: 0; background: var(--bg); overflow: hidden; }
+  #stage {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden;
+    transform-origin: 0 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+  }
+
+  /* 見出し */
+  .cap { position: absolute; left: 110px; top: 70px; width: 1700px; }
+  .cap .step { font-size: 22px; font-weight: 700; color: var(--mpt); letter-spacing: .1em; }
+  .cap h2 { font-size: 58px; margin: 12px 0 10px; letter-spacing: -.01em; }
+  .cap p { font-size: 28px; color: var(--sub); margin: 0; }
+
+  /* 凡例 */
+  #legend { position: absolute; right: 110px; top: 84px; display: flex; gap: 28px; font-size: 22px; color: var(--sub); }
+  #legend span { display: flex; align-items: center; gap: 10px; }
+
+  /* 主体 */
+  svg#lines { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .node {
+    position: absolute; width: 190px; height: 190px; margin: -95px 0 0 -95px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 14px 34px rgba(70,50,30,.08);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  }
+  .node .ic { font-size: 58px; line-height: 1; }
+  .node .nm { font-size: 26px; font-weight: 700; }
+  .tag {
+    position: absolute; transform: translate(-50%, 0); white-space: nowrap;
+    font-size: 20px; font-weight: 700; padding: 6px 14px; border-radius: 999px; background: #fff; border: 2px solid var(--mpt); color: var(--mpt);
+  }
+
+  /* 市の予算 */
+  .fund {
+    position: absolute; transform: translate(-50%, 0); white-space: nowrap; display: flex; align-items: center; gap: 10px;
+    font-size: 22px; font-weight: 700; color: var(--usd); background: #fff; padding: 8px 16px 8px 10px; border-radius: 999px;
+    border: 2px solid var(--usd); box-shadow: 0 2px 12px rgba(0,0,0,.08); z-index: 3;
+  }
+
+  /* 被害スコア */
+  #score {
+    position: absolute; left: 600px; top: 800px; transform: translateX(-50%); width: 330px; box-sizing: border-box;
+    background: #fff; border-radius: 18px; padding: 18px 24px; text-align: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 14px 34px rgba(70,50,30,.08);
+  }
+  #score .t { font-size: 20px; color: var(--muted); font-weight: 600; }
+  #score .big { font-size: 40px; font-weight: 800; margin: 6px 0 4px; }
+  #score .big em { font-style: normal; color: var(--mpt); }
+  #score .tiers { font-size: 19px; color: var(--muted); }
+
+  /* トークン */
+  .tk {
+    display: inline-block; flex: none; box-sizing: border-box; position: relative;
+    width: 38px; height: 25px; border: 3px solid var(--mpt); border-radius: 6px; background: #f7dcd9;
+  }
+  .tk::after { content: ""; position: absolute; left: 9px; top: 2px; bottom: 2px; border-left: 2px dashed var(--mpt); }
+  .tk.gray { border-color: #a39a90; background: #ece7e1; }
+  .tk.gray::after { border-color: #a39a90; }
+  .cn { display: inline-block; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--usd); box-shadow: inset 0 0 0 5px rgba(255,255,255,.35); }
+  .fly { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; z-index: 5; background: #fff; padding: 6px 13px 6px 10px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.12); white-space: nowrap; }
+  .fly .num { font-style: normal; font-size: 26px; font-weight: 800; color: var(--ink); }
+  .fly b { font-size: 22px; }
+
+  /* まとめ */
+  .sum { display: flex; gap: 22px; margin-top: 18px; }
+  .sum div { font-size: 26px; font-weight: 600; background: #fff; padding: 12px 22px; border-radius: 12px; }
+
+  /* スライドの切り替え */
+  .layer { position: absolute; inset: 0; opacity: 0; visibility: hidden;  }
+  .layer.on { opacity: 1; visibility: visible; }
+  .slide { padding: 0 110px 70px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; }
+  .slide .kick { font-size: 22px; font-weight: 700; color: var(--mpt); letter-spacing: .1em; }
+  .slide h1 { font-size: 68px; line-height: 1.12; margin: 16px 0 18px; letter-spacing: -.015em; }
+  .slide .lead { font-size: 30px; color: var(--sub); margin: 0; line-height: 1.5; }
+
+  /* タイトル */
+  #s-title { display: flex; flex-direction: column; justify-content: center; padding-top: 0; }
+  #s-title h1 { font-size: 104px; margin: 22px 0 26px; }
+  #s-title .lead { font-size: 34px; }
+  #s-title .meta { margin-top: 70px; font-size: 24px; color: var(--muted); }
+
+  /* 課題 */
+  .probs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; margin-top: 70px; }
+  .prob { background: #fff; border-radius: 22px; padding: 34px 32px; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 14px 34px rgba(70,50,30,.08); }
+  .prob .ic { font-size: 50px; }
+  .prob h3 { font-size: 32px; margin: 16px 0 8px; }
+  .prob p { font-size: 24px; color: var(--sub); margin: 0; line-height: 1.45; }
+  .plus { margin-top: 56px; font-size: 38px; font-weight: 700; display: flex; gap: 18px; align-items: center; }
+  .plus em { font-style: normal; color: var(--mpt); }
+
+  /* 倍率 */
+  .bars { margin-top: 56px; background: #fff; border-radius: 22px; padding: 36px 44px 28px; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 14px 34px rgba(70,50,30,.08); }
+  .brow { display: grid; grid-template-columns: 360px 1fr 210px; align-items: center; gap: 24px; margin: 14px 0; }
+  .brow .who { font-size: 26px; font-weight: 700; }
+  .brow .who small { display: block; font-size: 20px; color: var(--muted); font-weight: 400; margin-top: 4px; }
+  .brow .bar { height: 46px; border-radius: 10px; background: #bdb4a9; }
+  .brow.hi .bar { background: var(--mpt); }
+  .brow .amt { font-size: 34px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  .brow.hi .amt { color: var(--mpt); }
+  .brow:nth-child(1) .bar { width: 50%; }
+  .brow:nth-child(2) .bar { width: 75%; }
+  .brow:nth-child(3) .bar { width: 100%; }
+  .pts2 { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; margin-top: 40px; }
+  .pts2 div { font-size: 26px; line-height: 1.45; color: var(--sub); padding-left: 22px; border-left: 5px solid var(--mpt); }
+  .pts2 b { color: var(--ink); display: block; font-size: 30px; margin-bottom: 4px; }
+
+  /* 被害スコアの推定 */
+  .sc-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 48px; margin-top: 48px; align-items: stretch; }
+  .sc-steps { display: flex; flex-direction: column; gap: 20px; }
+  .sc-step { display: grid; grid-template-columns: 56px 1fr; gap: 18px; align-items: start; background: #fff; border-radius: 20px; padding: 24px 26px; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 14px 34px rgba(70,50,30,.08); }
+  .sc-step .n { width: 48px; height: 48px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 24px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .sc-step h3 { font-size: 28px; margin: 4px 0 8px; }
+  .sc-step p { font-size: 22px; color: var(--sub); margin: 0; line-height: 1.45; }
+  .sc-step .chips { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .sc-step .chips span { font-size: 20px; font-weight: 700; padding: 5px 12px; border-radius: 9px; background: #f3eee8; color: var(--sub); }
+  .sc-chart { background: #fff; border-radius: 20px; padding: 26px 30px 18px; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 14px 34px rgba(70,50,30,.08); }
+  .sc-chart h3 { font-size: 26px; margin: 0 0 4px; }
+  .sc-chart .s { font-size: 20px; color: var(--muted); margin: 0 0 8px; }
+
+  /* 寄付者の用途 */
+  .dn-chain { display: grid; grid-template-columns: 1fr 60px 1fr 60px 1fr 60px 1.1fr; align-items: stretch; margin-top: 52px; }
+  .dn-box { background: #fff; border-radius: 20px; padding: 24px 24px; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 14px 34px rgba(70,50,30,.08); }
+  .dn-box .ic { font-size: 46px; line-height: 1; }
+  .dn-box h3 { font-size: 26px; margin: 14px 0 6px; }
+  .dn-box p { font-size: 21px; color: var(--sub); margin: 0; line-height: 1.4; }
+  .dn-box .ok { color: #2e7d4f; font-weight: 700; }
+  .dn-box .ng { color: var(--mpt); font-weight: 700; }
+  .dn-arrow { display: flex; align-items: center; justify-content: center; font-size: 36px; color: #b9afa3; }
+  .dn-trace { margin-top: 40px; background: var(--ink); color: #fff; border-radius: 20px; padding: 26px 34px; }
+  .dn-trace h3 { font-size: 24px; margin: 0 0 14px; color: #d8d2ca; font-weight: 600; }
+  .dn-row { display: grid; grid-template-columns: 1fr 260px; font-size: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.12); }
+  .dn-row:first-of-type { border-top: 0; }
+  .dn-row code { font-family: "SF Mono", Menlo, monospace; font-size: 19px; color: #c9c2b9; text-align: right; }
+
+  /* XRPL */
+  .prims { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; margin-top: 64px; }
+  .prim { background: #fff; border-radius: 22px; padding: 30px 28px; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 14px 34px rgba(70,50,30,.08); }
+  .prim h3 { font-family: "SF Mono", Menlo, monospace; font-size: 30px; margin: 0 0 12px; color: var(--mpt); }
+  .prim p { font-size: 23px; color: var(--sub); margin: 0; line-height: 1.45; }
+  .one { margin-top: 56px; font-size: 32px; line-height: 1.5; font-weight: 600; padding: 28px 36px; background: var(--ink); color: #fff; border-radius: 18px; }
+
+  /* 締め */
+  #s-close { display: flex; flex-direction: column; justify-content: center; padding-top: 0; }
+  #s-close h1 { font-size: 92px; }
+  #s-close .sum { margin-top: 40px; }
+  #s-close .sum div { font-size: 30px; padding: 16px 26px; }
+  #s-close .thanks { margin-top: 90px; font-size: 40px; font-weight: 700; color: var(--muted); }
+
+  /* アイデアのページ */
+  #intro .kick { font-size: 22px; font-weight: 700; color: var(--mpt); letter-spacing: .1em; }
+  #intro h1 { font-size: 84px; line-height: 1.1; margin: 16px 0 26px; letter-spacing: -.02em; max-width: 1600px; }
+  #intro h1 em { font-style: normal; color: var(--mpt); }
+  #intro .lead2 { font-size: 32px; line-height: 1.45; color: var(--ink); margin: 0 0 22px; max-width: 1500px; }
+  #intro .ctx { font-size: 24px; color: var(--muted); margin: 0; display: flex; align-items: center; gap: 14px; }
+  #intro .cols { display: grid; grid-template-columns: 1fr 70px 1fr 70px 1fr; align-items: stretch; margin-top: 60px; }
+  #intro .col {
+    background: #fff; border-radius: 22px; padding: 34px 32px; box-shadow: 0 2px 4px rgba(0,0,0,.04), 0 14px 34px rgba(70,50,30,.08);
+  }
+  #intro .col .ic { font-size: 52px; line-height: 1; }
+  #intro .col h3 { font-size: 30px; margin: 18px 0 10px; }
+  #intro .col p { font-size: 23px; line-height: 1.5; color: var(--sub); margin: 0; }
+  #intro .arrow { display: flex; align-items: center; justify-content: center; font-size: 40px; color: #b9afa3; }
+  #intro .tiers { display: flex; gap: 10px; margin-top: 16px; }
+  #intro .tiers span { font-size: 21px; font-weight: 700; padding: 6px 12px; border-radius: 10px; background: #f3eee8; color: var(--sub); }
+  #intro .tiers span.hi { background: #f7dcd9; color: var(--mpt); }
+  #intro .goal {
+    margin-top: 80px; font-size: 38px; font-weight: 700; display: flex; align-items: center; gap: 18px;
+  }
+  #intro .goal em { font-style: normal; color: var(--mpt); }
+
+  /* 操作ボタン */
+  #controls { position: absolute; right: 80px; bottom: 56px; display: flex; align-items: center; gap: 14px; z-index: 10; }
+  #controls button {
+    font: inherit; font-size: 20px; font-weight: 600; padding: 12px 26px; border-radius: 12px; cursor: pointer;
+    border: 1.5px solid #cfc7bd; background: #fff; color: var(--ink);
+  }
+  #controls button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #controls button:disabled { opacity: .35; cursor: default; }
+  #controls .pos { font-size: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- 1 タイトル -->
+  <div id="s-title" class="layer slide">
+    <div class="kick">BCK26 HACKATHON · XRP LEDGER</div>
+    <h1>Relief that follows<br>the damage</h1>
+    <p class="lead">Damage-weighted aid tokens that move supplies to the hardest-hit areas.</p>
+    <div class="meta">Testnet PoC · MPT · Escrow · Batch · Credentials</div>
+  </div>
+
+  <!-- 2 課題 -->
+  <div id="s-problem" class="layer slide">
+    <div class="kick">THE PROBLEM</div>
+    <h1>Disaster aid is slow, opaque, and gets stuck</h1>
+    <div class="probs">
+      <div class="prob"><div class="ic">⏳</div><h3>Slow</h3><p>Manual, step-by-step approval takes months.</p></div>
+      <div class="prob"><div class="ic">🔍</div><h3>Opaque</h3><p>Donors can't see where their money went.</p></div>
+      <div class="prob"><div class="ic">🧊</div><h3>Stuck</h3><p>Unclaimed funds sit idle instead of coming back.</p></div>
+    </div>
+    <div class="plus">＋ <span>Supplies reach the easy places first, <em>not the hardest-hit ones</em></span></div>
+  </div>
+
+  <!-- 3 アイデア -->
+  <div id="intro" class="layer slide">
+    <div class="kick">THE GOAL</div>
+    <h1>Give local stores a reason to deliver <em>where the damage is worst</em></h1>
+    <p class="lead2">We put a damage-score multiplier on aid tokens (MPT). The harder-hit the area, the more a local store earns for delivering there.</p>
+    <p class="ctx">🌧️ Floods and heavy rain. Basic supplies are covered; this brings survivors the extra things they need.</p>
+    <div class="cols">
+      <div class="col">
+        <div class="ic">🧑</div>
+        <h3>Survivors ask, shelters buy</h3>
+        <p>The shelter buys it with aid tokens (MPT). Same for every survivor.</p>
+      </div>
+      <div class="arrow">→</div>
+      <div class="col">
+        <div class="ic">📡</div>
+        <h3>Damage score sets a multiplier</h3>
+        <p>Each area's damage score decides how much 1 MPT is worth to the store.</p>
+        <div class="tiers"><span>Low ×1</span><span>Mid ×1.5</span><span class="hi">High ×2</span></div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="col">
+        <div class="ic">🏪</div>
+        <h3>Local stores earn more</h3>
+        <p>They redeem MPT × multiplier in RLUSD. Harder-hit area, bigger payout.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="flow" class="layer">
+  <svg id="lines" width="1920" height="1080"></svg>
+
+  <div id="legend"><span><i class="cn"></i>RLUSD</span><span><i class="tk"></i>MPT (aid token)</span></div>
+
+  <div class="node" id="n-donor" style="left:220px;top:560px"><div class="ic">💝</div><div class="nm">Donor</div></div>
+  <div class="node" id="n-city" style="left:600px;top:560px"><div class="ic">🏛️</div><div class="nm">City</div></div>
+  <div class="node" id="n-resident" style="left:1020px;top:360px"><div class="ic">🧑</div><div class="nm">Survivor</div></div>
+  <div class="node" id="n-shelter" style="left:1020px;top:800px"><div class="ic">🏫</div><div class="nm">Shelter</div></div>
+  <div class="node" id="n-supplier" style="left:1500px;top:560px"><div class="ic">🚚</div><div class="nm">Supplier</div></div>
+
+  <div class="fund" id="fund-city" style="left:600px;top:400px"><i class="cn"></i>Own budget (RLUSD)</div>
+
+  <div id="score">
+    <div class="t">Damage score</div>
+    <div class="big">86 → <em>×2</em></div>
+    <div class="tiers">Low ×1 · Mid ×1.5 · High ×2</div>
+  </div>
+
+  <div class="tag" id="tag-expired" style="left:1020px;top:916px">expired</div>
+
+  <!-- 見出し（段ごと） -->
+  <div class="cap">
+    <div class="step">1 / 7 · FUND</div>
+    <h2>Two funders: the city and donors</h2>
+    <p>The city's own budget plus donations, both in RLUSD. This backs every aid token.</p>
+  </div>
+  <div class="cap">
+    <div class="step">2 / 7 · REGISTER</div>
+    <h2>Survivors register at a shelter</h2>
+    <p>The city <b>delegates</b> the shelter to act for it. The shelter then gives each survivor a <b>Credential</b> (proof of stay).</p>
+  </div>
+  <div class="cap">
+    <div class="step">3 / 7 · ISSUE</div>
+    <h2>The city issues MPT for each survivor</h2>
+    <p>One day at a time, with an expiry.</p>
+  </div>
+  <div class="cap">
+    <div class="step">4 / 7 · REQUEST</div>
+    <h2>Survivors tell the shelter what they need</h2>
+    <p>Water, food, diapers. The shelter pools everyone's requests.</p>
+  </div>
+  <div class="cap">
+    <div class="step">5 / 7 · BUY</div>
+    <h2>The shelter buys from a local supplier</h2>
+    <p>Paid in MPT. Goods come back to the shelter.</p>
+  </div>
+  <div class="cap">
+    <div class="step">6 / 7 · REDEEM</div>
+    <h2>Suppliers redeem MPT × damage multiplier</h2>
+    <p>Deliver to a harder-hit area, get paid more. Survivors always get the same.</p>
+  </div>
+  <div class="cap">
+    <div class="step">7 / 7 · EXPIRE</div>
+    <h2>Unused benefits return to the city</h2>
+    <p>Enforced by the ledger, no manual clawback needed.</p>
+  </div>
+  <div class="cap">
+    <div class="step">OVERVIEW</div>
+    <h2>The full loop, all on the XRPL</h2>
+    <div class="sum"><div>Daily, expiring benefits</div><div>Damage-based supplier payouts</div><div>Every flow traceable</div></div>
+  </div>
+
+  </div>
+
+  <!-- 10 倍率 -->
+  <div id="s-multi" class="layer slide">
+    <div class="kick">THE MULTIPLIER</div>
+    <h1>Same aid, bigger payout where it's needed</h1>
+    <div class="bars">
+      <div class="brow"><div class="who">Low-damage area<small>score 22 → ×1</small></div><div><div class="bar"></div></div><div class="amt">3 RLUSD</div></div>
+      <div class="brow"><div class="who">Mid-damage area<small>score 47 → ×1.5</small></div><div><div class="bar"></div></div><div class="amt">4.5 RLUSD</div></div>
+      <div class="brow hi"><div class="who">High-damage area<small>score 86 → ×2</small></div><div><div class="bar"></div></div><div class="amt">6 RLUSD</div></div>
+    </div>
+    <p class="lead" style="margin-top:18px;font-size:24px;color:var(--muted)">Payout to a supplier for delivering 3 MPT of goods. Evacuees always get the same.</p>
+    <div class="pts2">
+      <div><b>Never over budget</b>MPT is issued only up to its RLUSD backing at the max multiplier (×2).</div>
+      <div><b>Verifiable</b>Each redemption records the score and multiplier used, signed by the city.</div>
+    </div>
+  </div>
+
+  <!-- 被害スコアの推定 -->
+  <div id="s-score" class="layer slide">
+    <div class="kick">DAMAGE SCORE</div>
+    <h1>How we estimate the damage score</h1>
+    <div class="sc-grid">
+      <div class="sc-steps">
+        <div class="sc-step"><div class="n">1</div><div><h3>Real flood records</h3><p>Hourly rainfall and river levels from 4 past floods in Japan, plus a simulated flooded area.</p></div></div>
+        <div class="sc-step"><div class="n">2</div><div><h3>Rate each signal every hour</h3><div class="chips"><span>Normal</span><span>Caution</span><span style="background:#f7dcd9;color:var(--mpt)">Danger</span></div></div></div>
+        <div class="sc-step"><div class="n">3</div><div><h3>AI combines them into 0–100</h3><p>It learns how the signals rise together, so one odd reading doesn't swing the score.</p></div></div>
+      </div>
+      <div class="sc-chart">
+        <h3>One area, day by day</h3>
+        <p class="s">Daily peak score · Sata River flood, 2017</p>
+        <svg viewBox="0 0 760 360" width="100%" role="img" aria-label="Sata River flood 2017, daily peak damage score: day 1 100, day 2 33, day 3 33, day 4 15, day 5 15">
+        <!-- 区分の帯（小 0〜30・中 30〜70・大 70〜100） -->
+        <rect x="60" y="20" width="560" height="84" fill="#f7dcd9"/>
+        <rect x="60" y="104" width="560" height="112" fill="#f1ece5"/>
+        <rect x="60" y="216" width="560" height="84" fill="#f8f6f2"/>
+        <text x="632" y="68" font-size="20" font-weight="700" fill="#c8382f">High ×2</text>
+        <text x="632" y="166" font-size="20" font-weight="700" fill="#4a4642">Mid ×1.5</text>
+        <text x="632" y="264" font-size="20" font-weight="700" fill="#8a8580">Low ×1</text>
+        <!-- 縦軸 -->
+        <g font-size="16" fill="#8a8580" text-anchor="end">
+          <text x="50" y="26">100</text><text x="50" y="110">70</text><text x="50" y="222">30</text><text x="50" y="306">0</text>
+        </g>
+        <line x1="60" y1="300" x2="620" y2="300" stroke="#cfc7bd" stroke-width="1.5"/>
+        <!-- 横軸 -->
+        <g font-size="18" fill="#4a4642" text-anchor="middle">
+          <text x="116" y="332">Day 1</text><text x="228" y="332">Day 2</text><text x="340" y="332">Day 3</text><text x="452" y="332">Day 4</text><text x="564" y="332">Day 5</text>
+        </g>
+        <!-- スコア：100, 33.2, 33.2, 14.7, 14.7（y = 300 - 2.8 × score） -->
+        <polyline points="116,20 228,207 340,207 452,259 564,259" fill="none" stroke="#1d1d1f" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+        <g fill="#1d1d1f" stroke="#fff" stroke-width="3">
+          <circle cx="116" cy="20" r="8"/><circle cx="228" cy="207" r="8"/><circle cx="340" cy="207" r="8"/><circle cx="452" cy="259" r="8"/><circle cx="564" cy="259" r="8"/>
+        </g>
+        <text x="130" y="30" font-size="20" font-weight="700" fill="#1d1d1f">100</text>
+        <text x="236" y="192" font-size="18" fill="#4a4642">33</text>
+        <text x="460" y="246" font-size="18" fill="#4a4642">15</text>
+      </svg>
+      </div>
+    </div>
+    <p class="lead" style="margin-top:28px;font-size:24px;color:var(--muted)">The score updates every night, and the multiplier follows it.</p>
+  </div>
+
+  <!-- 寄付者の用途 -->
+  <div id="s-donor" class="layer slide">
+    <div class="kick">DONOR CHOICE</div>
+    <h1>Donors decide what their money is for</h1>
+    <div class="dn-chain">
+      <div class="dn-box"><div class="ic">💝</div><h3>"For Kids" fund</h3><p>Donates RLUSD for diapers only.</p></div>
+      <div class="dn-arrow">→</div>
+      <div class="dn-box"><div class="ic">🎟️</div><h3>Fund MPT</h3><p>A separate token, tagged "diapers".</p></div>
+      <div class="dn-arrow">→</div>
+      <div class="dn-box"><div class="ic">🏫</div><h3>Shelter</h3><p>Uses it only when buying diapers.</p></div>
+      <div class="dn-arrow">→</div>
+      <div class="dn-box"><div class="ic">🏪</div><h3>Store redeems</h3><p><span class="ok">✓ Diapers</span> paid<br><span class="ng">✗ Anything else</span> rejected</p></div>
+    </div>
+    <div class="dn-trace">
+      <h3>The donor can check every step on the XRPL</h3>
+      <div class="dn-row"><span>20 RLUSD donated → 10 Fund MPT issued</span><code>Batch</code></div>
+      <div class="dn-row"><span>4 Fund MPT → Shelter A</span><code>Payment</code></div>
+      <div class="dn-row"><span>Shelter A → Store · diapers</span><code>Batch · memo: diaper</code></div>
+      <div class="dn-row"><span>Store redeems Fund MPT → RLUSD</span><code>Batch</code></div>
+    </div>
+  </div>
+
+  <!-- 11 XRPL -->
+  <div id="s-xrpl" class="layer slide">
+    <div class="kick">WHY XRPL</div>
+    <h1>The ledger enforces the rules</h1>
+    <div class="prims">
+      <div class="prim"><h3>MPT</h3><p>Aid token only approved survivors, shelters and suppliers can hold.</p></div>
+      <div class="prim"><h3>Escrow</h3><p>One benefit per day. Expires and returns to the city automatically.</p></div>
+      <div class="prim"><h3>Batch</h3><p>Payment and its record in one atomic transaction.</p></div>
+      <div class="prim"><h3>Credentials</h3><p>One verified ID, one claim. No double dipping.</p></div>
+    </div>
+    <div class="one">Expired escrows can't be spent by anyone and return to the city, so unused aid is settled by ledger rules, not by manual reconciliation.</div>
+  </div>
+
+  <!-- 12 締め -->
+  <div id="s-close" class="layer slide">
+    <div class="kick">SUMMARY</div>
+    <h1>Relief that follows the damage</h1>
+    <div class="sum"><div>Daily, expiring benefits</div><div>Damage-based supplier payouts</div><div>Every flow traceable</div></div>
+    <div class="thanks">Thank you</div>
+  </div>
+
+  <div id="controls">
+    <button id="btn-back">← Back</button>
+    <button id="btn-next" class="primary">Next →</button>
+    <span class="pos" id="pos"></span>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const stage = $("stage");
+
+  // 流れの各段（step）と、その段で明るくする主体
+  const SCENES = [
+    { nodes: ["donor", "city"] },
+    { nodes: ["city", "resident", "shelter"] },
+    { nodes: ["city", "shelter"] },
+    { nodes: ["resident", "shelter"] },
+    { nodes: ["shelter", "supplier"] },
+    { nodes: ["supplier", "city", "score"] },
+    { nodes: ["shelter", "city"] },
+    { nodes: ["donor", "city", "resident", "shelter", "supplier", "score"] },
+  ];
+  const OVERVIEW = SCENES.length - 1;
+
+  // 矢印。s は段の番号（0始まり）、bend は曲がり（px）、off はラベルのずらし（px）
+  const FLIGHTS = [
+    { s: 0, k: "cn", l: "Donation RLUSD", a: "n-donor", b: "n-city", bend: 0, off: [0, -62] },
+    { s: 1, k: "pill", l: "🔑 Delegation", a: "n-city", b: "n-shelter", bend: 40 },
+    { s: 1, k: "pill", l: "📝 Register", a: "n-resident", b: "n-shelter", bend: -90, off: [120, 0] },
+    { s: 1, k: "pill", l: "🪪 Credential", a: "n-shelter", b: "n-resident", bend: -90, off: [-125, 0] },
+    { s: 2, k: "tk", l: "MPT · daily, expires", a: "n-city", b: "n-shelter", bend: -80 },
+    { s: 3, k: "pill", l: "🙋 Request: water, diapers", a: "n-resident", b: "n-shelter", bend: 0 },
+    { s: 4, k: "tk", l: "MPT", a: "n-shelter", b: "n-supplier", bend: -90 },
+    { s: 4, k: "pill", l: "📦 Goods", a: "n-supplier", b: "n-shelter", bend: -90 },
+    { s: 5, k: "tk", l: "3 MPT", a: "n-supplier", b: "n-city", bend: 70 },
+    { s: 5, k: "cn", l: "×2 = 6 RLUSD", a: "n-city", b: "n-supplier", bend: 70 },
+    { s: 6, k: "tk gray", l: "Unused MPT", a: "n-shelter", b: "n-city", bend: -80 },
+  ];
+  const R = 104; // 円の半径＋すき間（線は円の縁から縁まで）
+  const COLOR = (k) => (k === "cn" ? "#2f5fa8" : k === "pill" ? "#8a8178" : k.includes("gray") ? "#a39a90" : "#c8382f");
+  const TEXT = (k) => (k === "cn" ? "#2f5fa8" : k === "pill" ? "#4a4642" : k.includes("gray") ? "#8a8580" : "#c8382f");
+  const NUM = ["①", "②", "③", "④"];
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const bez = ([a, c, b], u) => {
+    const v = 1 - u;
+    return [v * v * a[0] + 2 * v * u * c[0] + u * u * b[0], v * v * a[1] + 2 * v * u * c[1] + u * u * b[1]];
+  };
+  // 主体の中心（style の left/top から読む）
+  const center = (id) => [parseFloat($(id).style.left), parseFloat($(id).style.top)];
+
+  function setup() {
+    const svg = $("lines");
+    // 色ごとの矢印の先
+    const cols = [...new Set(FLIGHTS.map((f) => COLOR(f.k)))];
+    svg.innerHTML = "<defs>" + cols.map((c, i) =>
+      `<marker id="ah${i}" viewBox="0 0 10 10" refX="7" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`
+    ).join("") + "</defs>";
+    for (const f of FLIGHTS) {
+      let a = center(f.a), b = center(f.b);
+      // 円の縁から縁へ
+      const dx0 = b[0] - a[0], dy0 = b[1] - a[1], n0 = Math.hypot(dx0, dy0);
+      a = [a[0] + (dx0 / n0) * R, a[1] + (dy0 / n0) * R];
+      b = [b[0] - (dx0 / n0) * (R + 6), b[1] - (dy0 / n0) * (R + 6)];
+      const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy);
+      const c = [(a[0] + b[0]) / 2 + (-dy / n) * f.bend, (a[1] + b[1]) / 2 + (dx / n) * f.bend];
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute("d", `M${a[0]},${a[1]} Q${c[0]},${c[1]} ${b[0]},${b[1]}`);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", COLOR(f.k));
+      path.setAttribute("stroke-width", f.k === "pill" ? "4" : "6");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("marker-end", `url(#ah${cols.indexOf(COLOR(f.k))})`);
+      if (f.k === "pill") path.setAttribute("stroke-dasharray", "10 10");
+      svg.appendChild(path);
+      f.path = path;
+      // ラベル（矢印の上に置く）
+      const inStep = FLIGHTS.filter((g) => g.s === f.s);
+      const num = inStep.length > 1 ? `<i class="num">${NUM[inStep.indexOf(f)]}</i>` : "";
+      const el = document.createElement("div");
+      el.className = "fly";
+      el.innerHTML = num + (f.k === "pill" ? "" : `<span class="${f.k}"></span>`) + `<b>${f.l}</b>`;
+      el.querySelector("b").style.color = TEXT(f.k);
+      $("flow").appendChild(el);
+      const [x, y] = bez([a, c, b], 0.5).map((v, i) => v + (f.off ? f.off[i] : 0));
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      f.el = el;
+    }
+  }
+
+  // ---------- 流れの k 段目を描く（アニメーションなし） ----------
+  function render(k) {
+    const act = new Set(SCENES[k].nodes);
+    for (const n of ["donor", "city", "resident", "shelter", "supplier"]) $("n-" + n).style.opacity = act.has(n) ? 1 : 0.3;
+    $("score").style.opacity = act.has("score") ? 1 : 0.3;
+    // 換金の段では被害スコアを赤枠で目立たせる
+    $("score").style.boxShadow = k === 5 ? "0 0 0 4px #c8382f, 0 14px 34px rgba(70,50,30,.08)" : "";
+    for (const f of FLIGHTS) {
+      // その段の矢印だけ出す。まとめではお金とトークンの矢印をすべて出す
+      const on = f.s === k || (k === OVERVIEW && f.k !== "pill");
+      f.path.style.display = on ? "" : "none";
+      f.el.style.display = on ? "" : "none";
+      // まとめでは段の中の番号を出さない
+      const num = f.el.querySelector(".num");
+      if (num) num.hidden = k === OVERVIEW;
+    }
+    document.querySelectorAll("#flow .cap").forEach((el, i) => (el.hidden = i !== k));
+    $("fund-city").style.opacity = act.has("city") ? 1 : 0.3;
+    $("tag-expired").style.opacity = k === 6 ? 1 : 0;
+  }
+
+  // ---------- 1枚ずつ進める ----------
+  const STEPS = [
+    { slide: "s-title" }, { slide: "s-problem" }, { slide: "intro" },
+    { flow: 0 }, { flow: 1 }, { flow: 2 }, { flow: 3 }, { flow: 4 }, { flow: 5 }, { flow: 6 }, { flow: 7 },
+    { slide: "s-multi" }, { slide: "s-score" }, { slide: "s-donor" }, { slide: "s-xrpl" }, { slide: "s-close" },
+  ];
+  const LAYERS = ["s-title", "s-problem", "intro", "flow", "s-multi", "s-score", "s-donor", "s-xrpl", "s-close"];
+  let cur = 0;
+
+  function go(i) {
+    cur = i;
+    const st = STEPS[i];
+    for (const l of LAYERS) $(l).classList.toggle("on", l === (st.slide || "flow"));
+    if (!st.slide) render(st.flow);
+    $("btn-back").disabled = cur === 0;
+    $("btn-next").disabled = cur === STEPS.length - 1;
+    $("pos").textContent = `${cur + 1} / ${STEPS.length}`;
+  }
+  const next = () => cur < STEPS.length - 1 && go(cur + 1);
+  const back = () => cur > 0 && go(cur - 1);
+
+  function fit() {
+    const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${scale})`;
+  }
+
+  (async () => {
+    await document.fonts.ready;
+    fit();
+    addEventListener("resize", fit);
+    setup();
+    $("btn-next").onclick = next;
+    $("btn-back").onclick = back;
+    addEventListener("keydown", (e) => {
+      if (["ArrowRight", " ", "Enter", "PageDown"].includes(e.key)) { e.preventDefault(); next(); }
+      if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); back(); }
+    });
+    // ?step=N で N 枚目（1始まり）から開く
+    const m = location.search.match(/step=(\d+)/);
+    go(m ? Math.min(STEPS.length, +m[1]) - 1 : 0);
+  })();
+</script>
+</body>
+</html>
