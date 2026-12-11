@@ -1,7 +1,7 @@
 // 市町村（A市 災害支援担当）の画面。デザイン design/dashboard/municipality/ の構成と見た目を、API のいまの状態で描く。
 // 読むもの：GET /municipality/overview・/world・/rates・/scores。数秒ごとに読み直す。
 // 操作：基金分の配分（POST /municipality/allocations）、期限切れの給付を戻す（POST /keeper/cancellations）、
-//       回収（POST /municipality/clawbacks?force=1）、被害スコアを足す（POST /scores）、事業者の換金（POST /suppliers/:wid/redemptions）。
+//       回収（POST /municipality/clawbacks?force=1）、事業者の換金（POST /suppliers/:wid/redemptions）。
 // デザインの「表示日」と場面（12月3日〜9日）は作らない。いまの状態だけを出す。
 import { api, getWorld, poll } from "./api.js";
 import { dateTime, timeSec, itemsText } from "./format.js";
@@ -17,6 +17,9 @@ const link = (route, label) => `<a href="#${route}">${label}</a>`;
 let world, ov, rates, scores;
 // 直前の操作の結果（台帳の記録に出す）。{ key, text, groups }
 let last = null;
+
+/** 日付（12月11日） */
+const dateOnly = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}月${d.getDate()}日`; };
 
 // ---------- 換金の記録から、財源・避難所・事業者ごとの支払いを数える ----------
 // 換金の plan.city / plan.fund の lines：[避難所ID, 地区, スコア, 倍率, MPT]
@@ -39,10 +42,9 @@ function overview() {
     fundsStatus() +
     section("財源から事業者への支払い", paymentFlow() + `<p class="map-credit">${esc(dateTime(ov.now))} 時点の累計。台帳の換金の取引から数えています。</p>`) +
     shelterStatus() +
-    allocations() +
     rateBreakdown() +
     rateMap() +
-    scoreHistory()
+    allocations()
   );
 }
 
@@ -266,36 +268,13 @@ function rateMap() {
     .join("");
   const pins = info.filter((a) => a.rate).map((a) => `<span class="map-pin" style="${pos(a.pin)}">${esc(shelterName(a.rate.shelterId))}</span>`).join("");
   return section(
-    `地区の被害と換金倍率 <time class="map-as-of">${esc(timeSec(ov.now))} 時点</time>`,
+    `地区の被害と換金倍率 <time class="map-as-of">${esc(dateOnly(ov.now))}</time>`,
     `<figure class="rate-map"><div class="map-canvas"><canvas class="map-tiles" width="${MAP_W}" height="${MAP_H}" aria-hidden="true"></canvas>${svg}${labels}${pins}</div>` +
       '<figcaption class="map-credit" translate="no">Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors</figcaption></figure>' +
       note("色を付けた地区は、被害オラクルがスコアを書いている避難所のある地区。ほかの地区はデモではスコアがない。"),
   );
 }
 
-// 被害スコアの履歴（GET /scores）と、スコアを足す操作（POST /scores）
-function scoreHistory() {
-  const rows = [], lg = [];
-  for (const [district, list] of Object.entries(scores.districts)) {
-    const sh = world.shelters.find((s) => s.district === district);
-    for (const r of list) {
-      const c = classOf(r.score);
-      rows.push([esc(districtName(district)), esc(sh ? shelterName(sh.id) : "—"), `${dateTime(r.from)}:${new Date(r.from).getSeconds().toString().padStart(2, "0")} から`, Number(r.score).toFixed(1), `被害${LEVEL[c].name}`, rateText(world.multipliers[c])]);
-    }
-  }
-  const options = world.shelters.map((s) => `<option value="${s.district}">${esc(districtName(s.district))}（${esc(shelterName(s.id))}）</option>`).join("");
-  const form =
-    '<form class="grant-form" data-score>' +
-    `<label class="field">地区<select name="district">${options}</select></label>` +
-    '<label class="field">被害スコア（0〜100）<input type="number" name="score" min="0" max="100" step="0.1" value="74" required></label>' +
-    '<button class="pill">被害スコアを足す</button></form>';
-  return section(
-    "被害スコアの履歴（避難所のある地区）",
-    table(["地区", "避難所", "いつから", "被害スコア（0〜100）", "被害区分", "換金倍率"], rows, [3, 5], null, "score-columns cash-table") +
-      note(`被害スコアは台帳に書かず、市が履歴を公開する（履歴の版 <code translate="no">${esc(scores.version.slice(0, 8))}…</code>）。換金で払う取引の Memo に、使ったスコア・倍率・履歴の版を残す。足した行は過去の行を変えず、その時刻より後の交換の換金に効く。`) +
-      form + result("score"),
-  );
-}
 
 // ---------- 事業者の換金 ----------
 // 交換の時点の倍率：交換の取引の時刻（closedAt）の、納品先の避難所がある地区のスコアで決まる（API の planRedeem と同じ）
@@ -524,21 +503,6 @@ content.onclick = (e) => {
   const b = e.target.closest("button[data-action]");
   if (!b) return;
   run(b, async () => { await actions[b.dataset.action](b); await load(); render(true); });
-};
-content.onsubmit = (e) => {
-  e.preventDefault();
-  const form = e.target;
-  if (!form.hasAttribute("data-score")) return;
-  const data = new FormData(form);
-  const body = { district: data.get("district"), score: Number(data.get("score")) };
-  run(form.querySelector("button"), async () => {
-    const r = await api.post("/scores", body);
-    last = { key: "score", title: "", text: `${districtName(body.district)}の被害スコア ${body.score.toFixed(1)} を足しました（履歴の版 ${r.version.slice(0, 8)}…）。台帳には書かない。`, groups: [] };
-    form.blur?.();
-    document.activeElement?.blur?.();
-    await load();
-    render(true);
-  });
 };
 
 poll(load, 4000);
