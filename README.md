@@ -4,6 +4,17 @@
 
 Demo video: [demo.mp4](demo.mp4)
 
+![How the money flows: fund, register, issue, request, buy, redeem, expire](money-flow.gif)
+
+## Situation
+
+We assume the days right after a flood caused by heavy rain and overflowing rivers.
+
+- **Evacuees are in shelters.** Many homes are flooded. People stay in shelters run on behalf of the municipality, often without cash or a way to shop.
+- **Damage differs by area.** Some areas are only slightly hit. In others, roads are under water or blocked, and trucks have trouble getting through.
+- **The basics are covered, the rest is not.** The government provides the bare minimum, such as water and emergency food. Items people need individually, such as diapers or specific food, tend to fall short.
+- **Supplies reach the easy places first.** Local stores and warehouses still have stock, but they naturally deliver to nearby, accessible shelters first. The hardest-hit shelters wait the longest.
+
 ## Why
 
 - **Money alone is not enough.** What matters is that evacuees actually receive the supplies they need.
@@ -53,7 +64,7 @@ Every transfer of value goes through the ledger, so the donor can trace where th
 - **One donation target**: the only donation recipient is the children's fund.
 ## Damage score
 
-`codes/damege-score/DamageScore.ipynb` estimates a damage score (0–100) per area from past river flood data (Chikuma, Kuma, Sata and Hida rivers, hourly).
+`codes/damege-score/DamageScore.ipynb` estimates a damage score (0–100) per area from past river flood data.
 
 - **Inputs**: rainfall, river water level and simulated inundation rate, each classified as normal / caution / danger.
 - **Model**: an inverse Potts model fitted by exact maximum likelihood (only 27 state combinations, so no approximation). The score is the posterior expected severity, not observed damage.
