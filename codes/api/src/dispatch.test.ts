@@ -29,6 +29,34 @@ describe("allocate", () => {
   });
 });
 
+describe("allocate の組み直し", () => {
+  // おむつの合計は需要 10 ＝ 在庫 10。S01 のおむつ 6 は1社では足りず、W02 は S03 に行けない
+  const tight: Demand[] = [
+    { orderId: "O-1", shelterId: "S01", multiplier: 2, lines: [{ item: "water", units: units(4) }, { item: "food", units: units(4) }, { item: "diaper", units: units(6) }] },
+    { orderId: "O-2", shelterId: "S02", multiplier: 1.5, lines: [{ item: "water", units: units(1) }, { item: "food", units: units(1) }, { item: "diaper", units: units(2) }] },
+    { orderId: "O-3", shelterId: "S03", multiplier: 1, lines: [{ item: "water", units: units(1) }, { item: "food", units: units(1) }, { item: "diaper", units: units(2) }] },
+  ];
+  const offers = [offer("W01", { stock: { water: 9, food: 9, diaper: 5 } }), offer("W02", { stock: { water: 9, food: 9, diaper: 5 }, exclude: ["S03"] })];
+
+  it("倍率の順では配り切れなくても、配り切れる組み合わせに組み直す", () => {
+    const a = allocate(tight, offers, {}, prices);
+    expect(a.unassigned).toEqual([]);
+    const who = (sid: string) => a.assignments.filter((x) => x.shelterId === sid).map((x) => x.supplierId).sort();
+    expect([who("S01"), who("S02"), who("S03")]).toEqual([["W01", "W02"], ["W02"], ["W01"]]);
+    for (const w of ["W01", "W02"]) {
+      const used = a.assignments.filter((x) => x.supplierId === w).flatMap((x) => x.lines).filter((l) => l.item === "diaper").reduce((n, l) => n + l.units.length, 0);
+      expect(used).toBe(5);
+    }
+    expect(a.assignments[0]!.reason).toMatch(/^組み直し/);
+  });
+
+  it("配り切れる組み合わせがなければ、倍率の順の結果のまま", () => {
+    const a = allocate(tight, [offers[0]!, { ...offers[1]!, stock: { water: 9, food: 9, diaper: 4 } }], {}, prices);
+    expect(a.unassigned.length).toBeGreaterThan(0);
+    expect(a.assignments.every((x) => !x.reason.startsWith("組み直し"))).toBe(true);
+  });
+});
+
 describe("negotiate", () => {
   const agent = (supplierId: "W01" | "W02", nackOnce = false): SupplierAgent => {
     let nacked = false;

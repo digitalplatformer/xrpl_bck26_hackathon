@@ -62,8 +62,16 @@ const amountOf = (lines: Line[], prices: Record<ItemCode, number>) => roundCents
  * 2. 1つの避難所は1つの事業者が届ける。全品目を満たせて回れる数が残っている事業者のうち、
  *    換金見込み額の累計がいちばん少ない事業者（同じなら事業者の ID 順）
  * 3. 1社で満たせなければ品目ごとに分ける。品目ごとに満たせる事業者がなければ、在庫のある分だけ割り当て、残りは割り当てない
+ * 4. 1〜3で割り当てられない物が残ったときだけ、組み直す（reassign）。配り切れる組み合わせがなければ、1〜3の結果のまま
  */
 export function allocate(demands: Demand[], offers: Offer[], cumulative: Partial<Record<SupplierId, number>>, prices: Record<ItemCode, number>): Allocation {
+  const first = allocateInOrder(demands, offers, cumulative, prices);
+  if (!first.unassigned.length) return first;
+  return reassign(demands, offers, cumulative, prices) ?? first;
+}
+
+/** 1〜3：倍率の高い避難所から1つずつ決める */
+function allocateInOrder(demands: Demand[], offers: Offer[], cumulative: Partial<Record<SupplierId, number>>, prices: Record<ItemCode, number>): Allocation {
   const st = offers
     .map((o) => ({ ...o, stock: { ...o.stock }, stops: o.maxStops, cum: cumulative[o.supplierId] ?? 0 }))
     .sort((a, b) => a.supplierId.localeCompare(b.supplierId));
@@ -111,7 +119,7 @@ export function allocate(demands: Demand[], offers: Offer[], cumulative: Partial
       }
       // 在庫のある分だけ。在庫の多い事業者から（同じなら累計の少ない順）
       let rest = [...line.units];
-      const partial = reachable.filter((s) => can(s) && (s.stock[line.item] ?? 0) > 0).sort((a, b) => (b.stock[line.item] ?? 0) - (a.stock[line.item] ?? 0) || a.cum - b.cum);
+      const partial = reachable.filter((s) => can(s) && (s.stock[line.item] ?? 0) > 0).sort((a, b) => (b.stock[line.item] ?? 0) - (a.stock[line.item] ?? 0) || a.cum - b.cum || a.supplierId.localeCompare(b.supplierId));
       for (const s of partial) {
         if (!rest.length) break;
         const n = Math.min(rest.length, s.stock[line.item] ?? 0);
@@ -123,6 +131,94 @@ export function allocate(demands: Demand[], offers: Offer[], cumulative: Partial
     }
   }
   return { assignments, unassigned };
+}
+
+/** 組み直しで試す組み合わせの上限（避難所3・事業者2なら 3^3 = 27 通り） */
+const MAX_COMBOS = 20000;
+
+/**
+ * 4. 組み直し：避難所ごとに「どの事業者が行くか」の組み合わせを全部試し、配り切れるものから選ぶ。
+ * 選び方（上から順に比べる）：
+ *   a. 訪問の数が少ない（1つの避難所に行く事業者は、なるべく1社）
+ *   b. 割り振りの後の換金見込み額の累計の差（最大 − 最小）が小さい
+ *   c. 試した順が早い（避難所は倍率の高い順、事業者の組は少ない順・ID 順）
+ * 2社以上が行く避難所の品目は、事業者の ID 順に、在庫のある分だけ前から取る。
+ * 事業者が3社以上だと、この取り方では配り切れる組み合わせを見落とすことがある（デモは2社）。
+ */
+function reassign(demands: Demand[], offers: Offer[], cumulative: Partial<Record<SupplierId, number>>, prices: Record<ItemCode, number>): Allocation | null {
+  const sups = [...offers].sort((a, b) => a.supplierId.localeCompare(b.supplierId));
+  const order = [...demands].sort((a, b) => b.multiplier - a.multiplier || a.shelterId.localeCompare(b.shelterId));
+  // 事業者の組（空でないもの）。少ない順、同じ数なら ID 順
+  const subsets: number[][] = [];
+  for (let m = 1; m < 1 << sups.length; m++) subsets.push(sups.map((_, i) => i).filter((i) => m & (1 << i)));
+  subsets.sort((a, b) => a.length - b.length || a.join().localeCompare(b.join()));
+  if (subsets.length ** order.length > MAX_COMBOS) return null;
+
+  let best: { key: number[]; alloc: Allocation } | null = null;
+  const pick: number[][] = [];
+  const stops = sups.map(() => 0);
+
+  const evaluate = (): Allocation | null => {
+    const stock = sups.map((s) => ({ ...s.stock }));
+    const parts: Line[][][] = order.map(() => sups.map(() => []));
+    // 見込み額の累計（割り当てるたびに足す）。2社以上が行く避難所の品目は、累計の少ない事業者から取る
+    const run = sups.map((s) => cumulative[s.supplierId] ?? 0);
+    // 品目ごとに、1社だけが行く避難所を先に、2社以上が行く避難所を後に満たす
+    for (const single of [true, false]) {
+      for (let d = 0; d < order.length; d++) {
+        const dm = order[d]!;
+        if ((pick[d]!.length === 1) !== single) continue;
+        for (const line of dm.lines) {
+          let rest = line.units;
+          const who = [...pick[d]!].sort((a, b) => run[a]! - run[b]! || a - b);
+          for (const i of who) {
+            const n = Math.min(rest.length, stock[i]![line.item] ?? 0);
+            if (!n) continue;
+            stock[i]![line.item] = (stock[i]![line.item] ?? 0) - n;
+            parts[d]![i]!.push({ item: line.item, units: rest.slice(0, n) });
+            run[i] = run[i]! + prices[line.item] * n * dm.multiplier;
+            rest = rest.slice(n);
+          }
+          if (rest.length) return null;
+        }
+      }
+    }
+    const cum = sups.map((s) => cumulative[s.supplierId] ?? 0);
+    const assignments: Assignment[] = [];
+    order.forEach((dm, d) => {
+      sups.forEach((s, i) => {
+        const lines = parts[d]![i]!;
+        if (!lines.length) return;
+        const expected = roundCents(amountOf(lines, prices) * dm.multiplier);
+        cum[i] = roundCents(cum[i]! + expected);
+        assignments.push({ orderId: dm.orderId, shelterId: dm.shelterId, supplierId: s.supplierId, lines, expected, reason: '' });
+      });
+    });
+    const spread = roundCents(Math.max(...cum) - Math.min(...cum));
+    for (const a of assignments) a.reason = `組み直し：倍率の順に1つずつ決めると配り切れないため、配り切れる組み合わせのうち訪問の数が最少で、累計の差が最小（${spread.toFixed(2)}）のもの`;
+    return { assignments, unassigned: [] };
+  };
+
+  const walk = (d: number) => {
+    if (d === order.length) {
+      const alloc = evaluate();
+      if (!alloc) return;
+      const visits = alloc.assignments.length;
+      const cum = sups.map((s) => roundCents((cumulative[s.supplierId] ?? 0) + alloc.assignments.filter((a) => a.supplierId === s.supplierId).reduce((x, a) => x + a.expected, 0)));
+      const key = [visits, roundCents(Math.max(...cum) - Math.min(...cum))];
+      if (!best || key[0]! < best.key[0]! || (key[0] === best.key[0] && key[1]! < best.key[1]!)) best = { key, alloc };
+      return;
+    }
+    for (const sub of subsets) {
+      if (sub.some((i) => sups[i]!.exclude.includes(order[d]!.shelterId) || stops[i]! >= sups[i]!.maxStops)) continue;
+      for (const i of sub) stops[i]!++;
+      pick[d] = sub;
+      walk(d + 1);
+      for (const i of sub) stops[i]!--;
+    }
+  };
+  walk(0);
+  return best ? (best as { alloc: Allocation }).alloc : null;
 }
 
 /** 事業者のエージェント */
