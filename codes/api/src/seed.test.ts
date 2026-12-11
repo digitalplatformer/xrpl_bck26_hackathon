@@ -43,3 +43,11 @@ it("C04 の給付エスクローは1分ほどで期限が切れ、キーパー�
   // 失効した C04 の2本が給付用に戻る
   expect(await balance(db, ledger.world, benefit, "city")).toBe(10);
 });
+
+it("並行に残高を読んでも、最初の残高は1回だけ入る", async () => {
+  const db = openSqlite(":memory:");
+  await migrate(db);
+  const ledger = openMockLedger();
+  const all = await Promise.all(Array.from({ length: 10 }, () => balance(db, ledger.world, ledger.world.accounts.ownFunds, "rlusd")));
+  expect(new Set(all)).toEqual(new Set([60]));
+});

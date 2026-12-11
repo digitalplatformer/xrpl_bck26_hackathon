@@ -83,8 +83,20 @@ export async function recordTxs(db: Database, world: World, txs: Tx[], hash: str
   for (const tx of txs) await insert(db, world, await entriesOf(db, world, tx), hash ?? null);
 }
 
-/** この world（setup）の最初の残高がまだなければ入れる。setup が送った額は world.json にある */
-async function ensureOpening(db: Database, world: World): Promise<void> {
+/**
+ * この world（setup）の最初の残高がまだなければ入れる。setup が送った額は world.json にある。
+ * 残高は並行に読まれるので、同じデータベースと world では1回だけ流す（同時に確かめて二重に入れないため）
+ */
+const opening = new WeakMap<Database, Map<string, Promise<void>>>();
+function ensureOpening(db: Database, world: World): Promise<void> {
+  let byWorld = opening.get(db);
+  if (!byWorld) opening.set(db, (byWorld = new Map()));
+  let p = byWorld.get(world.createdAt);
+  if (!p) byWorld.set(world.createdAt, (p = insertOpening(db, world)));
+  return p;
+}
+
+async function insertOpening(db: Database, world: World): Promise<void> {
   const [row] = await db.query<{ n: number }>("SELECT COUNT(*) AS n FROM journal WHERE world = ? AND tx_type = 'setup'", [world.createdAt]);
   if (Number(row?.n ?? 0) > 0) return;
   const sum = (k: "rlusd" | "fundMpt") => roundCents((world.donations ?? []).reduce((s, x) => s + (x[k] ?? 0), 0));
