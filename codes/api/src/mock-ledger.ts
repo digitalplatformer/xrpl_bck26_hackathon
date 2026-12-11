@@ -115,6 +115,11 @@ export function openMockLedger(): Ledger {
         if (c) c.Flags |= ACCEPTED;
         return;
       }
+      case "CredentialDelete": {
+        const list = creds.get(t.Subject) ?? [];
+        creds.set(t.Subject, list.filter((x: any) => !(x.Issuer === t.Issuer && x.CredentialType === t.CredentialType)));
+        return;
+      }
       case "EscrowCreate": {
         const m = amountOf(t.Amount)!;
         // 本物の台帳と同じく、残高が足りなければ失敗させる（給付用は避難所ごとに補充の分しかない）

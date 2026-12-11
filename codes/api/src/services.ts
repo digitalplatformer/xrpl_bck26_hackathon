@@ -237,6 +237,17 @@ export async function receive(d: Deps, sid: string, body: { citizenId: string; d
     transactions.batch1 = txLink(b1.hash);
   }
 
+  // 前の受付の期限切れの所在 Credential が残っていると CredentialCreate が重複で失敗し、Batch 全体が未適用になる。
+  // 期限切れの Credential は誰でも消せるので、受付端末が先に消す
+  const stale = creds.find((c) => c.issuer === issuer && c.type === LOC_TYPE(sid));
+  if (stale) {
+    await d.ledger.submit(
+      reception,
+      { TransactionType: "CredentialDelete", Account: reception.address, Subject: citizen.address, Issuer: issuer, CredentialType: hex(LOC_TYPE(sid)) },
+      "期限切れの所在 Credential の削除",
+    );
+  }
+
   // ② 所在 Credential と給付エスクロー
   // 台帳の時刻は10秒単位に丸めて進むので、Batch が入る台帳の時刻より後になるよう余裕を取る
   // （FinishAfter が過去だと EscrowCreate が失敗し、Batch 全体が未適用になる）
