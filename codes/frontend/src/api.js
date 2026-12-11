@@ -1,7 +1,13 @@
 // API（codes/api）を呼ぶ薄い包み。Vite の /api の中継を通す（vite.config.js）。
 // デモなのでエラー処理は最小限：失敗したら API の error の文言で例外にする。
+// 台帳に取引を送る操作では、送っているあいだに取引の一覧を出す（txOverlay.js）。
+import { withTxOverlay } from "./txOverlay.js";
 
-async function request(method, path, body) {
+function request(method, path, body) {
+  return method === "GET" ? send(method, path, body) : withTxOverlay(method, path, () => send(method, path, body));
+}
+
+async function send(method, path, body) {
   const res = await fetch(`/api${path}`, {
     method,
     headers: body === undefined ? {} : { "content-type": "application/json" },
