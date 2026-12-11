@@ -43,7 +43,9 @@ curl localhost:8787/health        # {"status":"ok","database":"ok"}
 | メソッド | パス | 主体 | 中身 |
 |---|---|---|---|
 | GET | `/health` | — | データベースに `SELECT 1` を送り、成功なら 200 `{"status":"ok","database":"ok"}`、失敗なら 503 |
-| GET | `/scores` | 市町村 | 被害スコアの履歴と `version`（履歴全体の sha256）。台帳には書かない（07）。初回は避難所の地区を被害区分に合う値（小 22・中 47・大 86）で始める |
+| GET | `/scores` | 市町村 | 被害スコアの履歴と `version`（履歴全体の sha256）。台帳には書かない（07）。初回は避難所の地区を被害区分に合う値（小 22・中 47・大 86）で始める。その後は夜のバッチ（`POST /demo/next-day`）で1日ずつ足す |
+| GET | `/demo/day` | 市町村 | デモの「いま何日目か」（`{ day, maxDays }`）。台帳の時刻とは別に持つ |
+| POST | `/demo/next-day` | 市町村 | デモ用の夜のバッチ。その日の被害スコアを事前データ（`SETTINGS.scoreByDay`）から公開して、次の日にする。市町村の画面の「次の日へ（夜のバッチ）」 |
 | POST | `/scores` | 市町村 | `{district, score, from?}` を履歴に足す（過去の行は変えない） |
 | GET | `/rates` | 市町村 | 避難所ごとのいまのスコア・区分・倍率 |
 | POST | `/id-bridge/verifications` | IDブリッジ | `{ppid, citizenId}`。PPID ごとに1つのアドレスにだけ `FLOOD26:ID:VERIFIED` を出す。別の組み合わせは 409 |
@@ -53,7 +55,7 @@ curl localhost:8787/health        # {"status":"ok","database":"ok"}
 | POST | `/shelters/:sid/orders` | ⑥ 避難所 | 19:00 の発注。割引（おむつの50％、枠の分まで）を当て、払える人だけを含め、その人の今日の給付エスクローを EscrowFinish で完了させる。品目ごとに事業者で等分する |
 | GET | `/shelters/:sid/deliveries` | 避難所 | 配達の一覧 |
 | POST | `/shelters/:sid/deliveries/:did/receive` | ⑤⑦ 避難所 | `{received?: {品目: 届いた数}}`（省くと全部届いた）。届いた分の割引後の額を市民→避難所の Payment（委任）で集め、交換の Batch（市分・基金分の支払いと、事業者の 1 drop の納品の記録。両者が署名）を送る |
-| POST | `/municipality/allocations` | ③ 市町村 | 基金分の配分。在所者1人あたり 2（amountScale を掛ける）まで、減った分を基金の受け取り用から避難所へ。Memo に配分の ID と元の寄付 |
+| POST | `/municipality/allocations` | ③ 市町村 | 基金分の配分。在所者1人あたり 2（amountScale を掛ける）まで、減った分を基金の受け取り用から避難所へ。Memo に配分の ID と元の寄付。受付（`/shelters/:sid/receptions`）のあとと夜のバッチ（`/demo/next-day`）のあとに自動で流れるので、ふだんは呼ばなくてよい |
 | POST | `/municipality/clawbacks` | 市町村 | 換金の締め切りの後、避難所に残った基金分・市分を Clawback し、未配分の基金分を発行用に返す。`?force=1` で締め切りの前でも送る（デモ用） |
 | GET | `/suppliers/:wid/deliveries` | 事業者 | その事業者の配達と換金の状態 |
 | POST | `/suppliers/:wid/redemptions` | ⑧ 事業者 | まだ換金していない交換について、品目の一覧と基金分の使途を照合し、交換の時点の倍率で RLUSD を払う換金の Batch（返却2件と支払い2件。Memo にスコア・倍率・履歴の version）を送る |

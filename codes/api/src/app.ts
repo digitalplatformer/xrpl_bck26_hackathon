@@ -36,12 +36,20 @@ export function createApp(db: Database, ledger?: Ledger) {
   app.get("/scores", async (c) => c.json(await svc.getScores(deps())));
   app.post("/scores", async (c) => c.json(await svc.addScore(deps(), await c.req.json())));
   app.get("/rates", async (c) => c.json(await svc.getRates(deps())));
+  // デモの日：いま何日目か、と夜のバッチ（その日の被害スコアを公開して次の日にする）
+  app.get("/demo/day", async (c) => c.json(await svc.getDemoDay(deps())));
+  app.post("/demo/next-day", async (c) => c.json(await svc.runNightBatch(deps())));
 
   // IDブリッジ：本人確認の Credential（PPID ごとに1つのアドレス）
   app.post("/id-bridge/verifications", async (c) => c.json(await svc.verifyIdentity(deps(), await c.req.json())));
 
   // ② 避難所の受付：所在 Credential と市分の給付エスクロー
-  app.post("/shelters/:sid/receptions", async (c) => c.json(await svc.receive(deps(), c.req.param("sid"), await c.req.json())));
+  app.post("/shelters/:sid/receptions", async (c) => {
+    const r = await svc.receive(deps(), c.req.param("sid"), await c.req.json());
+    // 受付で在所者が増えたので、基金分を自動で配分する（③）
+    await svc.autoAllocate(deps());
+    return c.json(r);
+  });
   // ④ 希望用品の申告（受益者アプリか代表者。台帳には書かない）
   app.post("/shelters/:sid/requests", async (c) => c.json(await svc.submitRequest(deps(), c.req.param("sid"), await c.req.json())));
   app.delete("/shelters/:sid/requests/:cid", async (c) => c.json(await svc.cancelRequest(deps(), c.req.param("sid"), c.req.param("cid"))));
