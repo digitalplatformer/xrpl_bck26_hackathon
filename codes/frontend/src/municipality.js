@@ -161,20 +161,25 @@ function paymentFlow() {
 
 // 避難所別の給付状況：在所者・給付エスクロー（本）・給付用の残高・基金分の枠
 function shelterStatus() {
+  const now = Date.parse(ov.now);
   const rows = ov.shelters.map((s) => {
     const r = rates.find((x) => x.shelterId === s.shelterId);
     const e = (k) => s.escrows?.[k]?.count ?? 0;
+    // その避難所の在所者の給付エスクロー。エスクロー中＝まだ引き出されていない（期限の前）、給付総額＝発注で本人に渡した分
+    const escrows = ov.citizens.filter((c) => c.shelterId === s.shelterId).flatMap((c) => c.escrows);
+    const amt = (f) => round(sum(escrows.filter(f).map((x) => x.amount)));
     return [
       `<span class="nw">${esc(shelterName(s.shelterId))}</span>`,
       String(s.residents),
       `<span class="nw">被害${LEVEL[r.damageClass].name} ${rateText(r.multiplier)}</span>`,
       `${e("pending")}／${e("finished")}／${e("cancelled")}`,
-      fmt(s.benefitBalance), fmt(s.fundBalance),
+      fmt(amt((x) => x.state === "pending" && Date.parse(x.cancelAfter) > now)),
+      fmt(amt((x) => x.state === "finished")),
     ];
   });
   return section(
     "避難所別の給付状況",
-    table(["避難所", "在所者（人）", "被害区分・倍率", "給付エスクロー（未完了／完了／失効・本）", "給付用の残高（MPT）", "基金分の枠（MPT）"], rows, [1, 3, 4, 5], null, "cash-table") +
+    table(["避難所", "在所者（人）", "被害区分・倍率", "給付エスクロー（未完了／完了／失効・本）", "エスクロー中（MPT）", "給付総額（MPT）"], rows, [1, 3, 4, 5], null, "cash-table") +
       note("給付エスクローは1人1日1本（市分MPT 1.00）。19:00 の発注に含まれた日は完了、含まれなかった日は期限の後にキーパーが給付用に戻す（失効）。"),
   );
 }
