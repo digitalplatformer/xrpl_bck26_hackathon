@@ -4,6 +4,7 @@ import { openSqlite } from "./db.ts";
 import { openLedger } from "./ledger.ts";
 import { openMockLedger } from "./mock-ledger.ts";
 import { seed } from "./seed.ts";
+import { loadPeople } from "./people.ts";
 import { migrate } from "./store.ts";
 import { loadWorld } from "./world.ts";
 
@@ -19,6 +20,11 @@ console.log(worldMessage);
 const db = openSqlite(databasePath);
 await migrate(db);
 const ledger = mock ? openMockLedger() : world ? openLedger(world) : undefined;
+// 受付でその場で作った市民の鍵を読み込む（people.ts）
+if (ledger) {
+  const n = await loadPeople(db, ledger);
+  if (n) console.log(`その場で受け付けた市民 ${n}人の鍵を読み込みました`);
+}
 // 偽の台帳は起動ごとに空なので、Testnet の seed（pnpm api:seed）と同じ在所者を先に受け付けておく
 if (mock && ledger) await seed(db, ledger);
 const app = createApp(db, ledger);

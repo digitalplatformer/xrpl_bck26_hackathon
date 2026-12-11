@@ -2,6 +2,8 @@
  * 台帳への接続、鍵、Batch の送信の薄い包み。setup が書いた world.json と keys.json を使う。
  * デモ用なので、失敗はそのまま例外にして API の 500 で返す（CLAUDE.md）。
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { readKeys, type Keys, type World } from "@bck2026/config";
 import { type BatchOutcome, type Tx, type TxOutcome, connect, explorerUrl, send, sendBatch } from "@bck2026/xrpl-kit";
 import { type Client, Wallet, convertHexToString } from "xrpl";
@@ -27,6 +29,8 @@ export interface Ledger {
   wallet(key: string): Wallet;
   /** 鍵の名前のアドレス */
   address(key: string): string;
+  /** 鍵を足す（受付でその場で作った市民の鍵。people.ts） */
+  register(key: string, seed: string): void;
   client(): Promise<Client>;
   /** 検証済みの台帳の閉じた時刻（Ripple の時刻） */
   now(): Promise<number>;
@@ -46,7 +50,8 @@ export function openLedger(world: World, keys: Keys = readKeys()): Ledger {
   const wallet = (key: string) => {
     let w = wallets.get(key);
     if (!w) {
-      const seed = keys[key];
+      // 「faucet」はローカルフォーセット（setup と同じ鍵）。その場で受け付けた市民のアカウントを作る XRP を送る
+      const seed = keys[key] ?? (key === "faucet" ? faucetSeed() : undefined);
       if (!seed) throw new LedgerError(`${key} の鍵が keys.json にありません`);
       w = Wallet.fromSeed(seed);
       wallets.set(key, w);
@@ -62,6 +67,10 @@ export function openLedger(world: World, keys: Keys = readKeys()): Ledger {
     world,
     wallet,
     address: (key) => wallet(key).address,
+    register(key, seed) {
+      keys[key] = seed;
+      wallets.delete(key);
+    },
     client: getClient,
     async now() {
       const c = await getClient();
@@ -101,6 +110,16 @@ export function openLedger(world: World, keys: Keys = readKeys()): Ledger {
     },
   };
   return ledger;
+}
+
+/** ローカルフォーセットの seed。既定は リポジトリ直下の .state/local-faucet.json（setup の faucet.ts と同じ）。FAUCET_KEY_PATH で変えられる */
+function faucetSeed(): string | undefined {
+  const path = process.env.FAUCET_KEY_PATH ?? resolve(import.meta.dirname, "../../../.state/local-faucet.json");
+  try {
+    return (JSON.parse(readFileSync(path, "utf8")) as { seed?: string }).seed;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Batch の内側 i 番目の Sequence（autofill 後の値）。エスクローの OfferSequence に使う */

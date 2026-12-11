@@ -13,13 +13,13 @@ it("RLUSD のトラストラインを張るのは寄付用・自主財源用・�
   expect(RLUSD_HOLDERS).toEqual(["donor", "ownFunds", "fundReceiver", "suppliers.W01", "suppliers.W02"]);
 });
 
-it("RLUSD の配り方：自主財源用 60・寄付用 40（倍率 0.01 で 0.6・0.4）", () => {
+it("RLUSD の配り方：自主財源用 100・寄付用 40（倍率 0.01 で 1・0.4）", () => {
   expect(rlusdTransfers(demoAmounts(1))).toEqual([
-    { key: "ownFunds", amount: 60 },
+    { key: "ownFunds", amount: 100 },
     { key: "donor", amount: 40 },
   ]);
   expect(rlusdTransfers(demoAmounts(0.01))).toEqual([
-    { key: "ownFunds", amount: 0.6 },
+    { key: "ownFunds", amount: 1 },
     { key: "donor", amount: 0.4 },
   ]);
 });

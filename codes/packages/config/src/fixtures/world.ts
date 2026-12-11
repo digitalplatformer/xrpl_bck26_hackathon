@@ -103,5 +103,5 @@ export const worldFixture = {
       },
     },
   ],
-  demo: { ownFundsRlusd: 60, refillUsd: { S01: 20, S02: 5, S03: 5 }, dailyBenefitUsd: 1, amountScale: 1 },
+  demo: { ownFundsRlusd: 100, refillUsd: { S01: 30, S02: 10, S03: 10 }, dailyBenefitUsd: 1, amountScale: 1 },
 } satisfies World;

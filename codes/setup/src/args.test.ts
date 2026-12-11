@@ -49,8 +49,8 @@ describe("parseArgs", () => {
 describe("demoAmounts", () => {
   it("倍率1はデモの値", () => {
     expect(demoAmounts(1)).toEqual({
-      ownFundsRlusd: 60,
-      refillUsd: { S01: 20, S02: 5, S03: 5 },
+      ownFundsRlusd: 100,
+      refillUsd: { S01: 30, S02: 10, S03: 10 },
       donationRlusd: 20,
       donationFundMpt: 10,
       dailyBenefitUsd: 1,
@@ -59,8 +59,8 @@ describe("demoAmounts", () => {
 
   it("倍率0.01は0.01単位に丸めた値", () => {
     expect(demoAmounts(0.01)).toEqual({
-      ownFundsRlusd: 0.6,
-      refillUsd: { S01: 0.2, S02: 0.05, S03: 0.05 },
+      ownFundsRlusd: 1,
+      refillUsd: { S01: 0.3, S02: 0.1, S03: 0.1 },
       donationRlusd: 0.2,
       donationFundMpt: 0.1,
       dailyBenefitUsd: 0.01,

@@ -4,6 +4,7 @@
  */
 import type { Database } from "./db.ts";
 import { JOURNAL_TABLE } from "./journal.ts";
+import { PEOPLE_TABLE } from "./people.ts";
 
 const TABLES = [
   // 受付した市民。start_time は1日目の開始（Ripple の時刻）
@@ -51,7 +52,7 @@ const COLUMNS = [
 ];
 
 export async function migrate(db: Database): Promise<void> {
-  for (const sql of [...TABLES, JOURNAL_TABLE]) await db.query(sql);
+  for (const sql of [...TABLES, JOURNAL_TABLE, PEOPLE_TABLE]) await db.query(sql);
   for (const sql of COLUMNS) {
     try {
       await db.query(sql);

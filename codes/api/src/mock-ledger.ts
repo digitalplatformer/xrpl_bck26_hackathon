@@ -17,7 +17,7 @@ const ACCEPTED = 0x00010000;
 /** 鍵の名前（World.accounts のパス） */
 function keyNames(): string[] {
   return [
-    "donor", "issuer", "ownFunds", "fundReceiver", "keeper", "idBridge", "damageOracle",
+    "faucet", "donor", "issuer", "ownFunds", "fundReceiver", "keeper", "idBridge", "damageOracle",
     ...Object.keys(SHELTERS).flatMap((s) => ["shelter", "reception", "benefit"].map((r) => `shelters.${s}.${r}`)),
     ...Object.keys(SUPPLIERS).map((w) => `suppliers.${w}`),
     ...CITIZEN_IDS.map((c) => `citizens.${c}`),
@@ -37,7 +37,7 @@ export function openMockLedger(): Ledger {
     createdAt: now.toISOString(),
     receptionAt: now.toISOString(),
     accounts: {
-      faucet: a("donor"), donor: a("donor"), issuer: a("issuer"), ownFunds: a("ownFunds"), fundReceiver: a("fundReceiver"),
+      faucet: a("faucet"), donor: a("donor"), issuer: a("issuer"), ownFunds: a("ownFunds"), fundReceiver: a("fundReceiver"),
       keeper: a("keeper"), idBridge: a("idBridge"), damageOracle: a("damageOracle"),
       shelters: Object.fromEntries(Object.keys(SHELTERS).map((s) => [s, { shelter: a(`shelters.${s}.shelter`), reception: a(`shelters.${s}.reception`), benefit: a(`shelters.${s}.benefit`) }])) as World["accounts"]["shelters"],
       suppliers: Object.fromEntries(Object.keys(SUPPLIERS).map((w) => [w, a(`suppliers.${w}`)])) as World["accounts"]["suppliers"],
@@ -168,6 +168,9 @@ export function openMockLedger(): Ledger {
       return w;
     },
     address: (k) => ledger.wallet(k).address,
+    register(k, seed) {
+      wallets[k] = Wallet.fromSeed(seed);
+    },
     client: async () => client as never,
     now: async () => rippleNow(),
     closedAt: async () => new Date(),

@@ -8,11 +8,13 @@ import { api, getWorld, poll } from "./api.js";
 import { dateTime, timeSec, itemsText } from "./format.js";
 import { citizenName, districtName, itemName, shelterName, supplierName } from "./labels.js";
 import { ledgerBox } from "./ledger.js";
-import { ACC, LEVEL, LEVEL_ORDER, classOf, esc, facts, fmt, header, note, rateText, round, run, scoreAt, section, shortAddr, sum, table, tx } from "./party.js";
+import { ACC, LEVEL, LEVEL_ORDER, classOf, esc, facts, fmt, header, note, rateText, round, run, scoreAt, section, sum, table, tx } from "./party.js";
 
-const views = { overview: "支援状況トップ", cash: "事業者の換金", expiry: "給付と期限・回収", partners: "避難所・事業者の登録" };
+const views = { overview: "支援状況トップ", cash: "事業者の換金", expiry: "給付と期限・回収" };
 const content = document.querySelector("#content");
 const menu = document.querySelector("#menu");
+// confirm のダイアログの文言を、いまの言語にする（i18n.js）
+const tr = (s) => window.demoI18n?.t(s) ?? s;
 const link = (route, label) => `<a href="#${route}">${label}</a>`;
 
 let world, ov, rates, scores, demoDay;
@@ -368,9 +370,7 @@ function expiry() {
       ["期限", "日時", "過ぎた後に起きること"],
       [
         ["割引の受付の終わり", dateTime(D.discountEnd), "おむつの代金の50％を基金分から払う割引が終わる"],
-        ["基金分の換金の締め切り", dateTime(D.fundRedeemDeadline), "基金分は換金できなくなる。避難所に残った基金分の枠を回収し、未配分の基金分MPTを発行用に返す"],
         ["市分の給付の終わり（T2）", dateTime(D.t2City), "市分の給付エスクローの最後の期限"],
-        ["市分の換金の締め切り", dateTime(D.cityRedeemDeadline), "市分は換金できなくなる。避難所に残った市分を回収する。避難者の手元の残高は回収しない"],
       ],
     ),
   );
@@ -385,24 +385,6 @@ function expiry() {
       result("clawback"),
   );
   return header(views.expiry) + summary + keeper + lostTable + accounts + deadlines + clawback;
-}
-
-// ---------- 避難所・事業者の登録 ----------
-// 登録と委任は setup が済ませている（API には登録・委任の変更がない）。いまの状態を出すだけ
-function partnersView() {
-  const HOLDS = "市分・基金分";
-  return (
-    header(views.partners) +
-    section(
-      `避難所（${world.shelters.length}か所）`,
-      table(["避難所名", "地区", "保有を許可したMPT", "受付端末への委任", "台帳のアドレス"], world.shelters.map((s) => [`<span class="nw">${esc(shelterName(s.id))}</span>`, `<span class="nw">${esc(districtName(s.district))}</span>`, HOLDS, "設定済み", `<span class="num" translate="no">${shortAddr(s.accounts.shelter)}</span>`])),
-    ) +
-    section(
-      `事業者（${world.suppliers.length}者）`,
-      table(["事業者名", "ID", "保有を許可したMPT", "台帳のアドレス"], world.suppliers.map((w) => [esc(supplierName(w.id)), w.id, HOLDS, `<span class="num" translate="no">${shortAddr(w.address)}</span>`])),
-    ) +
-    note("デモでは、避難所・事業者の登録と受付端末への委任は setup で済ませている。この画面からは変更しない。")
-  );
 }
 
 // ---------- 操作の結果（台帳の記録） ----------
@@ -421,7 +403,7 @@ const actions = {
   },
   async clawback() {
     const target = round(sum(ov.shelters.map((s) => s.fundBalance + s.cityBalance)) + ov.fundReceiver.fundMpt);
-    if (!confirm(`避難所に残った基金分・市分と、未配分の基金分MPT（合計 ${fmt(target)} MPT）を回収します。よろしいですか。`)) return;
+    if (!confirm(tr(`避難所に残った基金分・市分と、未配分の基金分MPT（合計 ${fmt(target)} MPT）を回収します。よろしいですか。`))) return;
     const r = await api.post("/municipality/clawbacks?force=1");
     const txs = r.clawbacks.map((c, i) => tx("Clawback", `${shelterName(c.shelterId)}`, ACC.issuer, `${c.kind === "fund" ? "基金分" : "市分"}MPT ${fmt(c.amount)}`, r.transactions[i]));
     if (r.fundReturned) txs.push(tx("Payment", ACC.fund, ACC.issuer, `未配分の基金分MPT ${fmt(r.fundReturned.amount)} を返す`, r.fundReturned.transaction));
@@ -439,7 +421,7 @@ const actions = {
 };
 
 // ---------- 描画 ----------
-const pages = { overview, cash: cashView, expiry, partners: partnersView };
+const pages = { overview, cash: cashView, expiry };
 menu.innerHTML = Object.entries(views).map(([key, label]) => `<li><button type="button" data-page="${key}">${label}</button></li>`).join("");
 // 流れの図の斜線：SVG は横が％の座標で引き伸ばされるので、模様を幅の逆数で縮める（デザインの fitFlow）
 function fitFlow(body) {
@@ -478,7 +460,7 @@ async function load() {
 
 // 次の日へ：夜のバッチを流す（その日の被害スコアを公開して、次の日にする）。地図・倍率・換金の倍率がすべて変わる
 document.querySelector("#next-day").onclick = (e) => {
-  if (!confirm(`${demoDay.day}日目の夜のバッチを流して、${demoDay.day + 1}日目に進めます。よろしいですか。`)) return;
+  if (!confirm(tr(`${demoDay.day}日目の夜のバッチを流して、${demoDay.day + 1}日目に進めます。よろしいですか。`))) return;
   const b = e.currentTarget;
   // run は終わるとボタンを押せる状態に戻すので、最後の日なら押せないようにし直す
   run(b, async () => { await api.post("/demo/next-day"); await load(); render(true); }).then(() => { b.disabled = demoDay.day >= demoDay.maxDays; });

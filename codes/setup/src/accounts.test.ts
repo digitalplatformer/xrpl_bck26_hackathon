@@ -17,7 +17,7 @@ it("役割ごとの XRP", () => {
   for (const k of ["donor", "ownFunds", "fundReceiver", "keeper", "idBridge", "damageOracle", "shelters.S01.reception", "suppliers.W01", "suppliers.W02"]) {
     expect(xrp[k], k).toBe(3);
   }
-  // 給付用は給付エスクローの本数分のリザーブを足す（S01 20本・S02 5本・S03 5本）
-  expect([xrp["shelters.S01.benefit"], xrp["shelters.S02.benefit"], xrp["shelters.S03.benefit"]]).toEqual([7, 4, 4]);
-  expect(plan.reduce((s, a) => s + a.xrp, 0)).toBe(82);
+  // 給付用は給付エスクローの本数分のリザーブを足す（S01 30本・S02 10本・S03 10本）
+  expect([xrp["shelters.S01.benefit"], xrp["shelters.S02.benefit"], xrp["shelters.S03.benefit"]]).toEqual([9, 5, 5]);
+  expect(plan.reduce((s, a) => s + a.xrp, 0)).toBe(86);
 });

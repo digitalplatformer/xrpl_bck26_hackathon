@@ -29,7 +29,7 @@ pnpm frontend:dev                                        # 画面
 
 `api:seed` は、S01 に C02・C03、S02 に C05、S03 に C06 を受け付けておく（IDブリッジの本人確認と②受付。`api/src/seed.ts`）。C04 は給付を 1日 15秒 × 2日で受け付け、期限が過ぎるまで待つ（1分ほど）。デモでは市町村の「期限切れの給付を戻す」が最初から押せる。デモでは C01 を画面から受け付ける。給付エスクローは受付の時刻から数え、5日分（`DAY_SECONDS` 120 なら10分）で切れるので、デモの直前に流す。流し直すと、所在が有効な人は飛ばす。
 
-setup が `codes/.state/` に `world.json` と鍵を書き出す。setup 1回で RLUSD を 100 使う。やり直すときは、`pnpm --filter @bck2026/setup reclaim` で配った RLUSD をローカルフォーセットに戻してから `codes/.state/` を消す。
+setup が `codes/.state/` に `world.json` と鍵を書き出す。setup 1回で RLUSD を 140 使う（自主財源 100・寄付 40）。やり直すときは、`pnpm --filter @bck2026/setup reclaim` で配った RLUSD をローカルフォーセットに戻してから `codes/.state/` を消す。
 
 ### 画面
 

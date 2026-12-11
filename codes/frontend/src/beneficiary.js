@@ -14,7 +14,8 @@ const setDisabled = (el, off) => (off ? el.setAttribute("aria-disabled", "true")
 const isOff = (el) => el.getAttribute("aria-disabled") === "true";
 
 const CID = new URLSearchParams(location.search).get("cid") ?? "C01";
-const ME = citizenName(CID);
+// 名前は描くたびに引く（受付でその場で作った人の名前は、API から読み直した後に分かる。api.js の poll）
+const me = () => citizenName(CID);
 const MAX = 9; // 1品目あたりに伝えられる数の上限（API も 9 まで）
 const NEAR_MS = 30 * 1000; // デモの1日は2分なので、締め切り30秒前から注意を出す
 const KEYS = Object.keys(ITEMS);
@@ -171,7 +172,7 @@ function renderClock() {
 function render(keepCatalog = false) {
   if (!S.view || !S.world) return;
   const reg = isRegistered();
-  const subName = `${ME} さん`;
+  const subName = `${me()} さん`;
 
   // 受付の画面（受付が済むまでは、希望用品・記録・タブを出さない）
   show($("v-reg"), !reg);
@@ -333,7 +334,7 @@ function renderLog() {
         const list = days[d].sort((a, b) => b.at - a.at);
         const ledger = e?.transaction?.hash
           ? ledgerBox("この日の給付（受付のときに作った給付エスクロー）", [
-              { txs: [{ t: "EscrowCreate", from: `${shelterName(v.shelterId)}の給付用`, to: ME, what: `${d}日目の分（${{ pending: "まだ", finished: "完了", cancelled: "取り消し" }[e.state] ?? e.state}）`, tx: e.transaction }] },
+              { txs: [{ t: "EscrowCreate", from: `${shelterName(v.shelterId)}の給付用`, to: me(), what: `${d}日目の分（${{ pending: "まだ", finished: "完了", cancelled: "取り消し" }[e.state] ?? e.state}）`, tx: e.transaction }] },
             ])
           : "";
         return (
@@ -347,8 +348,8 @@ function renderLog() {
 
 // ---------- 端末の外：この画面の市民 ----------
 function renderWho() {
-  $("who-now").textContent = `${ME}（${CID}）`;
-  if ($("who-list").childElementCount) return;
+  $("who-now").textContent = `${me()}（${CID}）`;
+  if ($("who-list").childElementCount === Object.keys(CITIZENS).length) return;   // その場で受け付けた人が増えたら描き直す
   $("who-list").innerHTML = Object.entries(CITIZENS)
     .map(
       ([id, c]) =>

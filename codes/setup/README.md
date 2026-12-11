@@ -33,7 +33,7 @@ pnpm --filter @bck2026/setup start -- --lead-minutes 30 --amount-scale 0.01
 |---|---|---|
 | `--reception-at <ISO 8601>` | なし | 受付の予定時刻（タイムゾーンつき。例 `2026-12-10T15:00+09:00`）。期限（割引の終わり、換金の締め切りなど）はここから数える。`--lead-minutes` とは同時に使えない |
 | `--lead-minutes <正の整数>` | 30 | 今から受付の予定時刻までの分数。`--reception-at` がないときに使う |
-| `--amount-scale <正の数>` | 1 | デモの額（自主財源 60 RLUSD、寄付1件 20 RLUSD など）に掛ける倍率。Testnet の RLUSD を節約するときは `0.01`。掛けた結果はすべて 0.01 単位で表せなければならない |
+| `--amount-scale <正の数>` | 1 | デモの額（自主財源 100 RLUSD、寄付1件 20 RLUSD など）に掛ける倍率。Testnet の RLUSD を節約するときは `0.01`。掛けた結果はすべて 0.01 単位で表せなければならない |
 
 受付の予定時刻と倍率は `setup-state.json` に保存する。取引の記録が1件でもあれば、2回目以降は保存した値を使い、引数が違えば「保存した値（…）を使います。やり直すには codes/.state/ を消してください」と出す。記録が1件もないうち（手順0で止まったときなど）は、次に流したときの引数で上書きする。
 
@@ -56,7 +56,7 @@ setup のコードは、このマシンに依存しない（接続先とロー�
 その環境で、流す前に次を用意する。
 
 1. ローカルフォーセットにする Testnet のアカウントと、その鍵を `{ "seed": "..." }` の JSON で置き、`FAUCET_KEY_PATH` でそのパスを指す（`hackathon/.state/local-faucet.json` に置けば指定は要らない。`.state` は git に入らない）
-2. そのアカウントに RLUSD（発行体 `rpcFL7MzZvGYFCihoUx9nrhhgAp4nSDdvG`）のトラストラインを張り、https://tryrlusd.com/ で RLUSD を入れる。必要な額は「自主財源 60 ＋ 寄付 20 × 2」に `--amount-scale` を掛けたもの（倍率 1 なら 100、0.01 なら 1）
+2. そのアカウントに RLUSD（発行体 `rpcFL7MzZvGYFCihoUx9nrhhgAp4nSDdvG`）のトラストラインを張り、https://tryrlusd.com/ で RLUSD を入れる。必要な額は「自主財源 100 ＋ 寄付 20 × 2」に `--amount-scale` を掛けたもの（倍率 1 なら 140、0.01 なら 1.4）
 3. XRP は用意しなくてよい（足りなければ setup が Testnet のフォーセットで補う）
 
 用意の背景は `spec/layers/01-setup-and-packages.md` の「RLUSDの入手」。用意が足りなければ、手順0が何も送らずに止まって案内を出す。

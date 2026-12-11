@@ -43,6 +43,7 @@ function fakeLedger(world: World, wallets: Record<string, Wallet>, state: { now:
     world,
     wallet: (k) => wallets[k]!,
     address: (k) => wallets[k]!.address,
+    register: (k, seed) => void (wallets[k] = Wallet.fromSeed(seed)),
     client: async () => client as never,
     now: async () => state.now,
     closedAt: async () => new Date("2026-12-10T00:05:00Z"),
@@ -102,6 +103,8 @@ beforeEach(async () => {
   db = openSqlite(":memory:");
   await migrate(db);
   app = createApp(db, f.ledger);
+  // 給付用の残高（setup の補充の分）。受付は、給付用の残高で出せる日数までしか受け付けない
+  for (const sid of ["S01", "S02", "S03"]) await setBal("city", w[`shelters.${sid}.benefit`]!.address, 20);
 });
 afterEach(async () => db.close());
 
@@ -177,6 +180,8 @@ describe("④〜⑧ 申告から換金まで", () => {
     expect(ex.txs.map((t) => t.Amount)).toEqual([{ mpt_issuance_id: CITY, value: "40" }, { mpt_issuance_id: FUND, value: "20" }, "1"]);
     expect(decodeMemo(ex.txs[2]!.Memos[0])).toMatchObject({ type: "delivery", delivery_id: w01.id, shelter_id: "S03", items: [["water", 2], ["diaper", 1]], dispatch_id: order.body.dispatch.id, plan_hash: order.body.dispatch.planHash });
 
+    // 換金の締め切りは設けない：world.json の締め切りを過ぎていても換金できる
+    world.deadlines.fundRedeemDeadline = world.deadlines.cityRedeemDeadline = "2000-01-01T00:00:00Z";
     const red = await post("/suppliers/W01/redemptions");
     expect(red.body.city).toMatchObject({ mpt: 0.4, rlusd: 0.8 });
     expect(red.body.fund).toMatchObject({ mpt: 0.2, rlusd: 0.4 });

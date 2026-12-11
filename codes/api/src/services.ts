@@ -202,7 +202,10 @@ export async function receive(d: Deps, sid: string, body: { citizenId: string; d
   const shelter = d.ledger.address(`shelters.${sid}.shelter`);
   const benefit = d.ledger.address(`shelters.${sid}.benefit`);
   const issuer = world.accounts.issuer;
-  const days = Math.max(1, Math.min(SETTINGS.maxDays, body.days ?? SETTINGS.maxDays));
+  // 給付用の残高が足りなければ、足りる日数で受け付ける（その場で受け付ける人が増えても給付用が尽きて止まらないように）
+  const affordable = Math.floor((await bal(d, "city", benefit)) / world.demo.dailyBenefitUsd + 1e-9);
+  if (affordable < 1) throw new ApiError(409, "給付用の残高が足りないため、受け付けられません");
+  const days = Math.max(1, Math.min(SETTINGS.maxDays, body.days ?? SETTINGS.maxDays, affordable));
 
   // 二重受給の確認：本人確認の Credential があり、有効な所在 Credential がないこと（台帳で）
   const now = await d.ledger.now();
@@ -662,16 +665,16 @@ export async function redeem(d: Deps, wid: string) {
       fundItems: s.fundLines.map(([i]) => i),
     };
   });
-  const now = Date.now();
   const plan = planRedeem(exchanges, {
     scores,
     multipliers: world.multipliers,
     allowedItems: world.items,
     fundPurpose: DONATION_MEMO.purpose,
-    cityOpen: now < Date.parse(world.deadlines.cityRedeemDeadline),
-    fundOpen: now < Date.parse(world.deadlines.fundRedeemDeadline),
+    // 換金の締め切りは設けない。事業者はいつでも換金できる（world.json の締め切りは回収の目安にだけ使う）
+    cityOpen: true,
+    fundOpen: true,
   });
-  if (plan.city.mpt <= 0 && plan.fund.mpt <= 0) throw new ApiError(400, "換金できる額がありません（締め切りの後か、品目の照合で外れた）");
+  if (plan.city.mpt <= 0 && plan.fund.mpt <= 0) throw new ApiError(400, "換金できる額がありません（品目の照合で外れた）");
 
   const id = await nextId(d.db, "redemptions", "R");
   const version = scoreHistory(scores).version;
