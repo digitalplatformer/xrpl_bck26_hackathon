@@ -3,10 +3,11 @@
  * 規則の計算は rules.ts、台帳への送信は ledger.ts。①寄付は setup が行う。
  */
 import { type DamageClass, DONATION_MEMO, type ItemCode, type ShelterId, type SupplierId } from "@bck2026/config";
-import { type Tx, memo, mpt, mptBalance, rlusd, rlusdBalance, roundCents } from "@bck2026/xrpl-kit";
+import { type Tx, memo, mpt, mptBalance, rlusd, roundCents } from "@bck2026/xrpl-kit";
 import { convertStringToHex } from "xrpl";
 import type { Database } from "./db.ts";
-import { type Ledger, credentialsOf, fromRippleTime, innerSequence, txLink } from "./ledger.ts";
+import { type Asset, balance } from "./journal.ts";
+import { type Ledger, credentialsOf, fromRippleTime, innerSequence, toRippleTime, txLink } from "./ledger.ts";
 import {
   type DeliveryPlan,
   type Items,
@@ -74,6 +75,10 @@ export interface Deps {
 }
 
 const json = <T>(s: string | null | undefined): T => JSON.parse(s ?? "null") as T;
+/** 残高は台帳に聞かず、データベースの仕訳（journal.ts）から出す */
+const bal = (d: Deps, asset: Asset, account: string) => balance(d.db, d.ledger.world, account, asset);
+/** 画面用の読み取りの「いま」。台帳に聞かず手元の時計で出す（台帳の閉じた時刻とは数秒ずれる） */
+const localNow = () => toRippleTime(new Date());
 const shelterIds = (d: Deps) => Object.keys(d.ledger.world.shelters) as ShelterId[];
 const supplierIds = (d: Deps) => Object.keys(d.ledger.world.suppliers) as SupplierId[];
 const scale = (d: Deps, v: number) => roundCents(v * d.ledger.world.demo.amountScale);
@@ -230,7 +235,9 @@ export async function receive(d: Deps, sid: string, body: { citizenId: string; d
   }
 
   // ② 所在 Credential と給付エスクロー
-  const start = now + 10;
+  // 台帳の時刻は10秒単位に丸めて進むので、Batch が入る台帳の時刻より後になるよう余裕を取る
+  // （FinishAfter が過去だと EscrowCreate が失敗し、Batch 全体が未適用になる）
+  const start = now + 30;
   const schedule = escrowSchedule(start, days, timing.daySeconds, timing.graceSeconds);
   const locExpiration = start + days * timing.daySeconds;
   const daily = world.demo.dailyBenefitUsd;
@@ -294,7 +301,7 @@ interface EscrowRow {
 /** 本人が今使える市分：手元の残高＋今日の給付エスクロー（まだ完了していないもの） */
 async function availableOf(d: Deps, cid: string, now: number): Promise<{ available: number; today?: EscrowRow }> {
   const address = d.ledger.address(citizenKey(d, cid));
-  const held = (await mptBalance(await d.ledger.client(), cityId(d), address)) ?? 0;
+  const held = (await bal(d, "city", address)) ?? 0;
   const [today] = await d.db.query<EscrowRow>(
     "SELECT * FROM escrows WHERE citizen_id = ? AND state = 'pending' AND finish_after <= ? AND cancel_after > ? ORDER BY day",
     [cid, now, now],
@@ -310,7 +317,7 @@ async function citizenAt(d: Deps, sid: string, cid: string) {
 /** fundLeft と割引（割引の受付の終わりの後は null） */
 async function discountRule(d: Deps, sid: ShelterId) {
   const { world } = d.ledger;
-  const fundLeft = (await mptBalance(await d.ledger.client(), fundId(d), d.ledger.address(`shelters.${sid}.shelter`))) ?? 0;
+  const fundLeft = (await bal(d, "fund", d.ledger.address(`shelters.${sid}.shelter`))) ?? 0;
   const discount = Date.now() < Date.parse(world.deadlines.discountEnd) ? { item: DONATION_MEMO.purpose, rate: DONATION_MEMO.discountRate / 100 } : null;
   return { fundLeft, discount };
 }
@@ -578,10 +585,9 @@ async function dispatchRef(d: Deps, id: string | null) {
 /** 在所者数に比例した額まで、減った分を基金の受け取り用から避難所に送る（初回の配分と補充を兼ねる） */
 export async function allocateFund(d: Deps) {
   const { world } = d.ledger;
-  const c = await d.ledger.client();
   const now = await d.ledger.now();
   const receiver = d.ledger.wallet("fundReceiver");
-  let reserve = (await mptBalance(c, fundId(d), receiver.address)) ?? 0;
+  let reserve = (await bal(d, "fund", receiver.address)) ?? 0;
   const [done] = await d.db.query<{ total: number | null }>("SELECT SUM(amount) AS total FROM allocations");
   let allocatedBefore = Number(done?.total ?? 0);
   const results = [];
@@ -589,7 +595,7 @@ export async function allocateFund(d: Deps) {
     const [cnt] = await d.db.query<{ n: number }>("SELECT COUNT(*) AS n FROM citizens WHERE shelter_id = ? AND loc_expiration > ?", [sid, now]);
     const residents = Number(cnt?.n ?? 0);
     const address = d.ledger.address(`shelters.${sid}.shelter`);
-    const balance = (await mptBalance(c, fundId(d), address)) ?? 0;
+    const balance = (await bal(d, "fund", address)) ?? 0;
     const target = roundCents(residents * scale(d, SETTINGS.fundPerPerson));
     const amount = roundCents(Math.min(Math.max(0, target - balance), reserve));
     if (amount <= 0) {
@@ -728,7 +734,6 @@ export async function cancelExpired(d: Deps) {
  */
 export async function clawback(d: Deps, force = false) {
   const { world } = d.ledger;
-  const c = await d.ledger.client();
   const now = Date.now();
   const fundClosed = force || now > Date.parse(world.deadlines.fundRedeemDeadline);
   const cityClosed = force || now > Date.parse(world.deadlines.cityRedeemDeadline);
@@ -739,20 +744,20 @@ export async function clawback(d: Deps, force = false) {
     const holder = d.ledger.address(`shelters.${sid}.shelter`);
     for (const [kind, open, id] of [["fund", fundClosed, fundId(d)], ["city", cityClosed, cityId(d)]] as const) {
       if (!open) continue;
-      const bal = (await mptBalance(c, id, holder)) ?? 0;
-      if (bal <= 0) continue;
-      txs.push({ TransactionType: "Clawback", Account: issuer.address, Amount: mpt(id, bal), Holder: holder });
-      done.push({ shelterId: sid, kind, amount: bal });
+      const held = await bal(d, kind, holder);
+      if (held <= 0) continue;
+      txs.push({ TransactionType: "Clawback", Account: issuer.address, Amount: mpt(id, held), Holder: holder });
+      done.push({ shelterId: sid, kind, amount: held });
     }
   }
   const sent = txs.length ? await d.ledger.sendMany(issuer, txs, "Clawback") : [];
   let returned: { amount: number; transaction: ReturnType<typeof txLink> } | null = null;
   if (fundClosed) {
     const receiver = d.ledger.wallet("fundReceiver");
-    const bal = (await mptBalance(c, fundId(d), receiver.address)) ?? 0;
-    if (bal > 0) {
-      const r = await d.ledger.submit(receiver, { TransactionType: "Payment", Account: receiver.address, Destination: issuer.address, Amount: mpt(fundId(d), bal) }, "未配分の基金分MPTの返却");
-      returned = { amount: bal, transaction: txLink(r.hash) };
+    const left = await bal(d, "fund", receiver.address);
+    if (left > 0) {
+      const r = await d.ledger.submit(receiver, { TransactionType: "Payment", Account: receiver.address, Destination: issuer.address, Amount: mpt(fundId(d), left) }, "未配分の基金分MPTの返却");
+      returned = { amount: left, transaction: txLink(r.hash) };
     }
   }
   return { fundClosed, cityClosed, clawbacks: done, transactions: sent.map((s) => txLink(s.hash)), fundReturned: returned };
@@ -764,7 +769,7 @@ export async function citizenStatus(d: Deps, cid: string) {
   const address = d.ledger.address(citizenKey(d, cid));
   const [reg] = await d.db.query<{ shelter_id: string; loc_expiration: number }>("SELECT shelter_id, loc_expiration FROM citizens WHERE id = ?", [cid]);
   const escrows = await d.db.query<EscrowRow & { day: number; hash: string | null; finish_hash: string | null; cancel_hash: string | null }>("SELECT * FROM escrows WHERE citizen_id = ? ORDER BY day", [cid]);
-  const balance = (await mptBalance(await d.ledger.client(), cityId(d), address)) ?? null;
+  const balance = reg ? await bal(d, "city", address) : null;
   return {
     citizenId: cid,
     address,
@@ -824,26 +829,31 @@ async function citizenDetail(d: Deps, cid: string, now: number) {
 /** 受益者アプリ：市民の状態と今日伝えられる量 */
 export async function citizenView(d: Deps, cid: string) {
   citizenKey(d, cid);
-  return { now: fromRippleTime(await d.ledger.now()).toISOString(), ...(await citizenDetail(d, cid, await d.ledger.now())) };
+  const now = localNow();
+  return { now: fromRippleTime(now).toISOString(), ...(await citizenDetail(d, cid, now)) };
 }
 
 /** 避難所の画面：在所者・申告・配達と、避難所の残高 */
 export async function shelterOverview(d: Deps, sid: string) {
   assertShelter(d, sid);
-  const c = await d.ledger.client();
-  const now = await d.ledger.now();
+  const now = localNow();
   const rows = await d.db.query<{ id: string }>("SELECT id FROM citizens WHERE shelter_id = ? ORDER BY created_at", [sid]);
-  const residents = [];
-  for (const r of rows) residents.push(await citizenDetail(d, r.id, now));
   const shelter = d.ledger.address(`shelters.${sid}.shelter`);
   const benefit = d.ledger.address(`shelters.${sid}.benefit`);
-  const { discount } = await discountRule(d, sid);
+  // 台帳への問い合わせは並行に送る（municipalityOverview と同じ）
+  const [residents, { discount }, fundBalance, cityBalance, benefitBalance] = await Promise.all([
+    Promise.all(rows.map((r) => citizenDetail(d, r.id, now))),
+    discountRule(d, sid),
+    bal(d, "fund", shelter),
+    bal(d, "city", shelter),
+    bal(d, "city", benefit),
+  ]);
   return {
     shelterId: sid,
     now: fromRippleTime(now).toISOString(),
-    fundBalance: (await mptBalance(c, fundId(d), shelter)) ?? 0,
-    cityBalance: (await mptBalance(c, cityId(d), shelter)) ?? 0,
-    benefitBalance: (await mptBalance(c, cityId(d), benefit)) ?? 0,
+    fundBalance: fundBalance ?? 0,
+    cityBalance: cityBalance ?? 0,
+    benefitBalance: benefitBalance ?? 0,
     discount,
     residents,
     requests: await listRequests(d, sid),
@@ -875,35 +885,50 @@ export async function listRedemptions(d: Deps, wid?: string) {
 /** 市町村・寄付者の画面：財源の残高、避難所ごとの給付、配分、交換、換金 */
 export async function municipalityOverview(d: Deps) {
   const { world } = d.ledger;
-  const c = await d.ledger.client();
-  const now = await d.ledger.now();
-  const shelters = [];
-  for (const sid of shelterIds(d)) {
-    const [cnt] = await d.db.query<{ n: number }>("SELECT COUNT(*) AS n FROM citizens WHERE shelter_id = ? AND loc_expiration > ?", [sid, now]);
-    const escrows = await d.db.query<{ state: string; n: number; total: number }>("SELECT state, COUNT(*) AS n, SUM(amount) AS total FROM escrows WHERE shelter_id = ? GROUP BY state", [sid]);
-    shelters.push({
-      shelterId: sid,
-      residents: Number(cnt?.n ?? 0),
-      fundBalance: (await mptBalance(c, fundId(d), d.ledger.address(`shelters.${sid}.shelter`))) ?? 0,
-      cityBalance: (await mptBalance(c, cityId(d), d.ledger.address(`shelters.${sid}.shelter`))) ?? 0,
-      benefitBalance: (await mptBalance(c, cityId(d), d.ledger.address(`shelters.${sid}.benefit`))) ?? 0,
-      escrows: Object.fromEntries(escrows.map((e) => [e.state, { count: Number(e.n), amount: roundCents(Number(e.total)) }])),
-    });
-  }
-  const citizens = [];
-  for (const r of await d.db.query<{ id: string }>("SELECT id FROM citizens ORDER BY created_at")) citizens.push(await citizenDetail(d, r.id, now));
+  const now = localNow();
+  // 台帳への問い合わせは1回 0.5秒ほどかかるので、互いに依存しないものはまとめて並行に送る
+  const sheltersP = Promise.all(
+    shelterIds(d).map(async (sid) => {
+      const [cnt] = await d.db.query<{ n: number }>("SELECT COUNT(*) AS n FROM citizens WHERE shelter_id = ? AND loc_expiration > ?", [sid, now]);
+      const escrows = await d.db.query<{ state: string; n: number; total: number }>("SELECT state, COUNT(*) AS n, SUM(amount) AS total FROM escrows WHERE shelter_id = ? GROUP BY state", [sid]);
+      const [fundBalance, cityBalance, benefitBalance] = await Promise.all([
+        bal(d, "fund", d.ledger.address(`shelters.${sid}.shelter`)),
+        bal(d, "city", d.ledger.address(`shelters.${sid}.shelter`)),
+        bal(d, "city", d.ledger.address(`shelters.${sid}.benefit`)),
+      ]);
+      return {
+        shelterId: sid,
+        residents: Number(cnt?.n ?? 0),
+        fundBalance: fundBalance ?? 0,
+        cityBalance: cityBalance ?? 0,
+        benefitBalance: benefitBalance ?? 0,
+        escrows: Object.fromEntries(escrows.map((e) => [e.state, { count: Number(e.n), amount: roundCents(Number(e.total)) }])),
+      };
+    }),
+  );
+  const citizenIds = await d.db.query<{ id: string }>("SELECT id FROM citizens ORDER BY created_at");
+  const citizensP = Promise.all(citizenIds.map((r) => citizenDetail(d, r.id, now)));
+  const suppliersP = Promise.all(supplierIds(d).map(async (wid) => {
+    const [rlusd, cityMpt, fundMpt] = await Promise.all([
+      bal(d, "rlusd", world.accounts.suppliers[wid]),
+      bal(d, "city", world.accounts.suppliers[wid]),
+      bal(d, "fund", world.accounts.suppliers[wid]),
+    ]);
+    return { supplierId: wid, rlusd, cityMpt: cityMpt ?? 0, fundMpt: fundMpt ?? 0 };
+  }));
+  const [shelters, citizens, suppliers, ownFundsRlusd, receiverRlusd, receiverFund] = await Promise.all([
+    sheltersP, citizensP, suppliersP,
+    bal(d, "rlusd", world.accounts.ownFunds),
+    bal(d, "rlusd", world.accounts.fundReceiver),
+    bal(d, "fund", world.accounts.fundReceiver),
+  ]);
   const allDeliveries = [];
   for (const wid of supplierIds(d)) allDeliveries.push(...(await listDeliveries(d, { supplierId: wid })));
   return {
     now: fromRippleTime(now).toISOString(),
-    ownFundsRlusd: await rlusdBalance(c, world.accounts.ownFunds),
-    fundReceiver: { rlusd: await rlusdBalance(c, world.accounts.fundReceiver), fundMpt: (await mptBalance(c, fundId(d), world.accounts.fundReceiver)) ?? 0 },
-    suppliers: await Promise.all(supplierIds(d).map(async (wid) => ({
-      supplierId: wid,
-      rlusd: await rlusdBalance(c, world.accounts.suppliers[wid]),
-      cityMpt: (await mptBalance(c, cityId(d), world.accounts.suppliers[wid])) ?? 0,
-      fundMpt: (await mptBalance(c, fundId(d), world.accounts.suppliers[wid])) ?? 0,
-    }))),
+    ownFundsRlusd,
+    fundReceiver: { rlusd: receiverRlusd, fundMpt: receiverFund ?? 0 },
+    suppliers,
     shelters,
     citizens,
     rates: await getRates(d),

@@ -1,14 +1,17 @@
 import { Hono } from "hono";
 import type { Database } from "./db.ts";
 import { LedgerError, type Ledger } from "./ledger.ts";
+import { withJournal } from "./journal.ts";
 import * as svc from "./services.ts";
 
 /**
  * API のルート。主体ごとにパスを分ける（01）。ledger がないとき（setup の前）は、台帳を使うルートは 503 を返す。
  * 番号は spec/overview-flow.html の①〜⑧。
  */
-export function createApp(db: Database, ledger?: Ledger) {
+export function createApp(db: Database, rawLedger?: Ledger) {
   const app = new Hono();
+  // 送った取引の残高の動きをデータベースに記録する（画面の残高はここから出す。journal.ts）
+  const ledger = rawLedger && withJournal(db, rawLedger);
 
   // ヘルスチェック。データベースに SELECT 1 を送り、応答があれば ok を返す。
   app.get("/health", async (c) => {

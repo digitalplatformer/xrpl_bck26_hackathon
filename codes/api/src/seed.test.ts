@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { openSqlite } from "./db.ts";
 import { openMockLedger } from "./mock-ledger.ts";
+import { balance, withJournal } from "./journal.ts";
 import { seed } from "./seed.ts";
 import { cancelExpired } from "./services.ts";
 import { migrate } from "./store.ts";
@@ -31,7 +32,14 @@ it("C04 の給付エスクローは1分ほどで期限が切れ、キーパー�
   await migrate(db);
   const ledger = openMockLedger();
   await seed(db, ledger, { log: () => {} });
+  // 給付用の残高は仕訳から出す：補充 20 − 給付エスクロー（C02 5・C03 5・C04 2）= 8
+  const benefit = ledger.world.accounts.shelters.S01.benefit;
+  expect(await balance(db, ledger.world, benefit, "city")).toBe(8);
+  // 基金の受け取り用から避難所へ配分した分（在所者1人あたり 2）
+  expect(await balance(db, ledger.world, ledger.world.accounts.shelters.S02.shelter, "fund")).toBe(2);
   vi.setSystemTime(Date.now() + 70_000);
-  const r = await cancelExpired({ db, ledger });
+  const r = await cancelExpired({ db, ledger: withJournal(db, ledger) });
   expect(r.cancelled.map((c) => c.citizenId)).toEqual(["C04", "C04"]);
+  // 失効した C04 の2本が給付用に戻る
+  expect(await balance(db, ledger.world, benefit, "city")).toBe(10);
 });

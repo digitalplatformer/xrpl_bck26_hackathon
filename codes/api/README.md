@@ -56,14 +56,10 @@ curl localhost:8787/health        # {"status":"ok","database":"ok"}
 | POST | `/shelters/:sid/orders` | ⑥ 避難所 | 19:00 の発注。割引（おむつの50％、枠の分まで）を当て、払える人だけを含め、その人の今日の給付エスクローを EscrowFinish で完了させる。事業者への割り振り（11）まで進める（`DISPATCH_AUTO=0` なら配達は作らない） |
 | GET | `/shelters/:sid/deliveries` | 避難所 | 配達の一覧 |
 | POST | `/shelters/:sid/deliveries/:did/receive` | ⑤⑦ 避難所 | `{received?: {品目: 届いた数}}`（省くと全部届いた）。届いた分の割引後の額を市民→避難所の Payment（委任）で集め、交換の Batch（市分・基金分の支払いと、事業者の 1 drop の納品の記録。両者が署名）を送る |
-<<<<<<< HEAD
-| POST | `/municipality/allocations` | ③ 市町村 | 基金分の配分。在所者1人あたり 2（amountScale を掛ける）まで、減った分を基金の受け取り用から避難所へ。Memo に配分の ID と元の寄付 |
+| POST | `/municipality/allocations` | ③ 市町村 | 基金分の配分。在所者1人あたり 2（amountScale を掛ける）まで、減った分を基金の受け取り用から避難所へ。Memo に配分の ID と元の寄付。受付（`/shelters/:sid/receptions`）のあとと夜のバッチ（`/demo/next-day`）のあとに自動で流れるので、ふだんは呼ばなくてよい |
 | POST | `/municipality/dispatches` | 市町村 | まだ割り振っていない発注を、市町村と事業者のエージェントの合意で事業者に割り振り、配達を作る（spec 11）。応答は需要・条件・各回の割り当てと ACK/NACK・`planHash` |
 | GET | `/municipality/dispatches` | 市町村 | 割り振りの記録 |
 | PUT | `/suppliers/:wid/offer` | 事業者 | 事業者のエージェントの条件 `{stock?, maxStops?, exclude?}`（既定：在庫 水500・食料500・おむつ200、回れる数2） |
-=======
-| POST | `/municipality/allocations` | ③ 市町村 | 基金分の配分。在所者1人あたり 2（amountScale を掛ける）まで、減った分を基金の受け取り用から避難所へ。Memo に配分の ID と元の寄付。受付（`/shelters/:sid/receptions`）のあとと夜のバッチ（`/demo/next-day`）のあとに自動で流れるので、ふだんは呼ばなくてよい |
->>>>>>> origin/main
 | POST | `/municipality/clawbacks` | 市町村 | 換金の締め切りの後、避難所に残った基金分・市分を Clawback し、未配分の基金分を発行用に返す。`?force=1` で締め切りの前でも送る（デモ用） |
 | GET | `/suppliers/:wid/deliveries` | 事業者 | その事業者の配達と換金の状態 |
 | POST | `/suppliers/:wid/redemptions` | ⑧ 事業者 | まだ換金していない交換について、品目の一覧と基金分の使途を照合し、交換の時点の倍率で RLUSD を払う換金の Batch（返却2件と支払い2件。Memo にスコア・倍率・履歴の version）を送る |
@@ -81,13 +77,23 @@ curl localhost:8787/health        # {"status":"ok","database":"ok"}
 | GET | `/municipality/overview` | 財源の残高、事業者の残高、避難所ごとの給付、市民、倍率、配分、配達、換金 |
 | GET | `/suppliers/:wid/redemptions` | その事業者の換金 |
 
+### 残高はデータベースの仕訳から出す（journal）
+
+画面に出す残高（市分MPT・基金分MPT・RLUSD）は、台帳に聞かずにデータベースの `journal` の表から出す（`src/journal.ts`）。台帳への問い合わせは1回 0.5秒ほどかかり、画面が数秒ごとに読み直すと遅いため。
+
+- API が台帳に送った取引が tesSUCCESS になったら、残高の動き（アカウント・資産・額）を、取引のハッシュつきで1行ずつ記録する。記録は台帳の包み（`withJournal`。submit・batch・sendMany）で行う
+- 最初の残高は、setup が送った額（world.json の補充・自主財源・寄付）から作る。行には world の `createdAt` を付けるので、setup をやり直しても前の記録とは混ざらない
+- 画面用の読み取り（`/municipality/overview`・`/shelters/:sid/overview`・`/citizens/:cid/view`）の「いま」も、台帳の時刻ではなく手元の時計で出す
+- 台帳を読むのは、受付の前の二重受給の確認（Credential）と、保有の準備が済んでいるかの確認だけ
+- 台帳の残高を動かすのは setup と API だけの前提。デモなので、台帳とずれても直さない
+
 ### 在所者を先に受け付ける（seed）
 
 ```sh
-pnpm --filter @bck2026/api seed    # S01 に C02・C03・C04 を受け付ける（api/src/seed.ts）
+pnpm --filter @bck2026/api seed    # S01 に C02・C03・C04、S02 に C05、S03 に C06 を受け付ける（api/src/seed.ts）
 ```
 
-IDブリッジの本人確認（`verifyIdentity`）と②受付（`receive`）を、API と同じ `DATABASE_PATH` に向けて流す。受付の記録（給付エスクロー）は API のデータベースに入るので、setup ではなくここで流す。給付エスクローは受付の時刻から数えるので、デモの直前に流す。C04 だけは 1日 15秒・猶予 5秒 × 2日で受け付け、給付エスクローが台帳の時刻で期限を過ぎるまで待ってから終わる（1分ほど）。デモの開始時に、キーパーの「期限切れの給付を戻す」で戻せるものを用意しておくため。偽の台帳（`dev:mock`）では起動時に流す。
+IDブリッジの本人確認（`verifyIdentity`）と②受付（`receive`）を、API と同じ `DATABASE_PATH` に向けて流す。受付の記録（給付エスクロー）は API のデータベースに入るので、setup ではなくここで流す。給付エスクローは受付の時刻から数えるので、デモの直前に流す。C04 だけは 1日 15秒・猶予 5秒 × 2日で受け付け、給付エスクローが台帳の時刻で期限を過ぎるまで待ってから終わる（1分ほど）。デモの開始時に、キーパーの「期限切れの給付を戻す」で戻せるものを用意しておくため。最後に基金分の配分（`autoAllocate`）を流す。偽の台帳（`dev:mock`）では起動時に流す。
 
 ### デモの流れの例
 
